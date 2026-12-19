@@ -1,0 +1,4209 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>板門店 シャトルラン v2.4.36</title>
+<style>
+  :root { --bg:#161a22; --fg:#fff; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:monospace; text-align:center;
+         display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  canvas { width:min(100vw - 8px, (100vh - 60px) * 2.857); height:auto; border:4px solid #fff; background:#8f8f88; touch-action:none; }
+  #controls { margin:6px; display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  button { font-family:monospace; padding:4px 12px; cursor:pointer; background:#2a3040; color:#fff; border:1px solid #889; border-radius:4px; font-size:13px; }
+  button:hover { background:#3a4258; }
+  button.active { background:#e8553b; border-color:#ffd84a; color:#fff; font-weight:bold; }
+  p { margin:4px; font-size:13px; }
+  :fullscreen canvas { width:min(100vw, 100vh * 2.857); border:none; }
+  :fullscreen p, :fullscreen #controls { display:none; }
+  #rank-modal {
+    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    align-items:center; justify-content:center; z-index:20;
+  }
+  #rank-modal.open { display:flex; }
+  #rank-box {
+    background:#1e2432; border:2px solid #ffd84a; border-radius:8px;
+    padding:16px 20px; width:min(92vw, 460px); max-height:85vh; overflow:auto;
+    color:#fff; text-align:left; font-family:monospace;
+  }
+  #rank-box h2 { margin:0 0 10px; text-align:center; color:#ffd84a; font-size:18px; }
+  .rank-tabs { display:flex; gap:6px; justify-content:center; margin-bottom:10px; }
+  .rank-tabs button.active { background:#e8553b; border-color:#ffd84a; }
+  table.rank-tbl { width:100%; border-collapse:collapse; font-size:14px; }
+  table.rank-tbl th, table.rank-tbl td { border-bottom:1px solid #334; padding:6px 4px; text-align:center; }
+  table.rank-tbl th { color:#ffd84a; font-size:13px; }
+  table.rank-tbl tr.me td { color:#4eff8a; font-weight:bold; }
+  .rank-empty { text-align:center; color:#aaa; padding:18px 0; font-size:14px; }
+  .rank-actions { display:flex; justify-content:space-between; margin-top:12px; gap:8px; }
+  button.danger { background:#5a1f1f; border-color:#b54444; }
+  button.danger:hover { background:#7a2929; }
+  #ach-modal {
+    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    align-items:center; justify-content:center; z-index:22;
+  }
+  #ach-modal.open { display:flex; }
+  #ach-box {
+    background:#1e2432; border:2px solid #4eff8a; border-radius:8px;
+    padding:16px 20px; width:min(92vw, 480px); max-height:85vh; overflow:auto;
+    color:#fff; text-align:left; font-family:monospace;
+  }
+  #ach-box h2 { margin:0 0 10px; text-align:center; color:#4eff8a; font-size:18px; }
+  .ach-item {
+    display:flex; gap:10px; align-items:center; padding:8px; margin-bottom:6px;
+    border-radius:6px; background:#252c3d; border:1px solid #334;
+  }
+  .ach-item.unlocked { border-color:#4eff8a; background:#1f3328; }
+  .ach-item.unlocked.hidden-ach { border-color:#ff4e4e; background:#3a1c1c; }
+  .ach-item.locked { opacity:0.55; }
+  .ach-icon { font-size:22px; width:28px; text-align:center; }
+  .ach-title { font-weight:bold; font-size:14px; color:#fff; }
+  .ach-item.unlocked .ach-title { color:#4eff8a; }
+  .ach-item.unlocked.hidden-ach .ach-title { color:#ff6b6b; }
+  .ach-desc { font-size:12px; color:#ccc; }
+  #set-modal {
+    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    align-items:center; justify-content:center; z-index:24;
+  }
+  #set-modal.open { display:flex; }
+  #set-box {
+    background:#1e2432; border:2px solid #63b3ed; border-radius:8px;
+    padding:16px 20px; width:min(92vw, 480px); max-height:85vh; overflow:auto;
+    color:#fff; text-align:left; font-family:monospace;
+  }
+  #set-box h2 { margin:0 0 12px; text-align:center; color:#63b3ed; font-size:18px; }
+  .set-sec { background:#252c3d; border:1px solid #334; border-radius:6px; padding:10px 12px; margin-bottom:10px; }
+  .set-sec h3 { margin:0 0 8px; font-size:14px; color:#ffd84a; }
+  .set-row { display:flex; justify-content:space-between; align-items:center; padding:5px 0; font-size:13px; border-bottom:1px solid #2f384d; }
+  .set-row:last-child { border-bottom:none; }
+  .key-btn { min-width:110px; font-weight:bold; }
+  .key-btn.waiting { background:#d97706; border-color:#ffe04a; color:#fff; }
+  #ach-toast {
+    position:fixed; top:16px; left:50%; transform:translateX(-50%);
+    background:rgba(20,40,28,.95); border:2px solid #4eff8a; color:#fff;
+    padding:10px 18px; border-radius:8px; font-family:monospace; font-size:14px;
+    z-index:30; display:none; box-shadow:0 4px 16px rgba(0,0,0,.6);
+  }
+  #online-entry-modal {
+    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    align-items:center; justify-content:center; z-index:26;
+  }
+  #online-entry-modal.open { display:flex; }
+  #online-entry-box {
+    background:#1e2432; border:2px solid #4eff8a; border-radius:8px;
+    padding:18px 22px; width:min(92vw, 440px); color:#fff; text-align:left; font-family:monospace;
+  }
+  #online-entry-box h2 { margin:0 0 12px; text-align:center; color:#4eff8a; font-size:18px; }
+  .ol-row { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+  .ol-row input {
+    font-family:monospace; font-size:15px; padding:6px 10px;
+    background:#121620; color:#fff; border:1px solid #667; border-radius:4px;
+  }
+  .ol-actions { display:flex; gap:8px; justify-content:space-between; flex-wrap:wrap; margin-top:10px; }
+  .ol-err { color:#ff6b6b; font-size:12px; min-height:16px; margin-top:4px; }
+</style>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+</head>
+<body>
+<canvas id="c" width="1200" height="420"></canvas>
+<p>方向キー: 移動　Space: アイテム使用　F: 全画面</p>
+
+<audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
+<audio id="caught-audio" preload="auto">
+  <source src="first_song">
+  <source src="first_song.mp3" type="audio/mpeg">
+  <source src="first_song.mp3.mp3" type="audio/mpeg">
+</audio>
+<audio id="revive-audio" preload="auto">
+  <source src="revive_song">
+  <source src="revive_song.mp3" type="audio/mpeg">
+  <source src="revive_song.mp3.mp3" type="audio/mpeg">
+</audio>
+<div id="ach-toast"></div>
+<div id="set-modal">
+  <div id="set-box">
+    <h2>⚙ 設定</h2>
+    <div class="set-sec">
+      <h3>🔊 サウンド</h3>
+      <div class="set-row">
+        <span>ゲーム内音量</span>
+        <button id="set-mute-btn">ON</button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <h3>🎮 キーバインド設定</h3>
+      <div id="set-key-list"></div>
+      <div style="text-align:right;margin-top:8px;">
+        <button id="set-key-reset">初期設定に戻す</button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <h3>🗑 プレイデータ管理</h3>
+      <div class="set-row">
+        <span>ランキング・実績・隠しキャラ等を消去</span>
+        <button id="set-wipe-btn" class="danger">全消去</button>
+      </div>
+    </div>
+    <div class="rank-actions" style="justify-content:flex-end;">
+      <button id="set-close">閉じる (G/Esc)</button>
+    </div>
+  </div>
+</div>
+<div id="ach-modal">
+  <div id="ach-box">
+    <h2>🎖 実績一覧</h2>
+    <div class="rank-tabs">
+      <button id="at-single" class="active">シングル脱北</button>
+      <button id="at-vs">VS脱北</button>
+    </div>
+    <div style="text-align:center;color:#9aa8c7;font-size:11px;margin:-4px 0 8px;">←/→ (A/D) キーでタブ切替</div>
+    <div id="ach-summary" style="text-align:center;color:#ccc;font-size:13px;margin-bottom:10px;"></div>
+    <div id="ach-list"></div>
+    <div class="rank-actions">
+      <button id="ach-reset" class="danger">実績をリセット</button>
+      <button id="ach-close">閉じる (H/Esc)</button>
+    </div>
+  </div>
+</div>
+
+<div id="rank-modal">
+  <div id="rank-box">
+    <h2>🏆 モード別ランキング (TOP 5)</h2>
+    <div class="rank-tabs">
+      <button id="rt-normal" class="active">通常</button>
+      <button id="rt-noitem">ノーアイテム</button>
+      <button id="rt-endless">エンドレス</button>
+    </div>
+    <div id="rank-content"></div>
+    <div class="rank-actions">
+      <button id="rank-clear" class="danger">このモードの記録を削除</button>
+      <button id="rank-close">閉じる (R/Esc)</button>
+    </div>
+  </div>
+</div>
+
+<div id="online-entry-modal">
+  <div id="online-entry-box">
+    <h2>🌐 オンライン対戦 (PeerJS)</h2>
+    <div class="ol-row">
+      <label>プレイヤー名</label>
+      <input id="ol-name-input" type="text" maxlength="10" placeholder="脱北者">
+    </div>
+    <div class="ol-row">
+      <label>参加する部屋コード（参加時のみ入力）</label>
+      <input id="ol-code-input" type="text" maxlength="12" placeholder="例: AB12CD">
+    </div>
+    <div class="ol-err" id="ol-err"></div>
+    <div class="ol-actions">
+      <button id="ol-create-btn" style="background:#1f6f3b;border-color:#4eff8a;font-weight:bold;">部屋を作る (ホスト)</button>
+      <button id="ol-join-btn" style="background:#2b6cb0;border-color:#63b3ed;font-weight:bold;">部屋に参加する</button>
+      <button id="ol-close-btn">閉じる (Esc)</button>
+    </div>
+  </div>
+</div>
+<script>
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+const W = 1200, H = 420, LX = [70, W - 70], ZONE = 28, F = { x0: 20, x1: W - 20, y0: 135, y1: H - 28 };
+const SURV_BOX = { x0: 110, x1: W - 110, y0: F.y0, y1: F.y1 };
+const SCORE_BOX = { x0: LX[0], x1: LX[1], y0: F.y0, y1: F.y1 };
+const LAPS_PER_LEVEL = 5, SPEED = 280, GOAL = 20;
+const RANK_KEY = "panmunjom_shuttle_rank_v2";
+const ACH_KEY = "panmunjom_shuttle_ach_v1";
+const ACH_DEFS = [
+  { id: "first_clear",    icon: "🎉", title: "初めての脱北",           desc: "いずれかのモードで脱北成功する" },
+  { id: "clear_10",       icon: "🔟", title: "10回目の脱北者",         desc: "累計10回クリアする" },
+  { id: "dog_bite",       icon: "🐕", title: "飼い犬に手をかまれる",   desc: "軍用犬に噛まれてゲームオーバーになる" },
+  { id: "mine_blast",     icon: "💥", title: "爆散！",                 desc: "地雷または狙撃で吹き飛ぶ" },
+  { id: "speed_star",     icon: "🏎", title: "スピードスター",         desc: "加速だけを使ってクリアする" },
+  { id: "noitem_clr",     icon: "🔥", title: "ストイック脱北",         desc: "ノーアイテムモードをクリアする" },
+  { id: "item_50",        icon: "🧰", title: "アイテムプレイヤー",     desc: "アイテム累計使用回数50回" },
+  { id: "item_5",         icon: "🎒", title: "アイテムマスター",       desc: "アイテムを累計100回使用する" },
+  { id: "staff_credit",   icon: "🎬", title: "スタッフクレジット",     desc: "隠しキャラを使用可能にする" },
+  { id: "shibari_play",   icon: "⛓", title: "縛りプレイ",             desc: "通常モードでノーアイテムクリアを達成する" },
+  { id: "nissy",          icon: "🌈", title: "にっしー",               desc: "加速・防弾・閃光全ての効果を重ね掛けする", hint: "ヒント：サポートアイテムを...?" },
+  { id: "leader_clear",   icon: "🫡", title: "お前が脱北！？",         desc: "総書記長でクリアする" },
+  { id: "fusei_kakurei",  icon: "⏰", title: "風声鶴唳",               desc: "0回で時間切れになる" },
+  { id: "anata_no_mune",  icon: "🚚", title: "あなたのその胸の中",     desc: "加速の効果を得た状態で地雷を踏む" },
+  { id: "all_5_clear",    icon: "👥", title: "皆で逃げれば怖くない",   desc: "隠しキャラを含む5人全員でクリアする" },
+  { id: "oe_shawshank",   icon: "🎬", title: "ショーシャンクの空に",     desc: "大江裕でプレイする", hidden: true },
+  { id: "oe_abayo",       icon: "👋", title: "あばよ さよなら",         desc: "大江裕で復活した状態でクリアする", hidden: true },
+  { id: "oe_recital",     icon: "🎤", title: "リサイタル",               desc: "大江裕に捕まる", hidden: true },
+  { id: "desperate_revive",icon:"✨", title: "命懸けの復活",           desc: "復活チャンスで復活する" },
+  { id: "vivant_assassin",icon: "🕵", title: "VIVANTからの刺客",       desc: "復活チャンスで「私に嘘はつかないで」を引き当てる", lockedDesc: "復活チャンスで「？？？」を引き当てる" },
+  { id: "castle_in_sky",  icon: "🏰", title: "天空の城",               desc: "復活チャンスで「何度でも蘇るさ」を引き当てる", lockedDesc: "復活チャンスで「？？？」を引き当てる" },
+  { id: "sugu_ni_kese",   icon: "🩸", title: "すぐにけせ",             desc: "すぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせ", hidden: true },
+  { id: "escape_man",     icon: "⚡", title: "エスケープマン",         desc: "通常プレイのクリアタイムが1分25秒を下回る" },
+  { id: "re_escape_man",  icon: "🌠", title: "Re.エスケープマン",      desc: "通常プレイのクリアタイムが1分15秒を下回る" },
+  { id: "hiragana_esc",   icon: "💨", title: "えすけぇぷまん",         desc: "ノーアイテムのクリアタイムが1分30秒を下回る" },
+  { id: "endless_15",     icon: "🏃", title: "限界突破",               desc: "エンドレスモードで20回以上達成する" },
+  { id: "endless_100",    icon: "💯", title: "どうやってここまで？",   desc: "エンドレスモードで100回以上達成する" },
+  // VS脱北 実績
+  { id: "vs_first_play",  category: "vs", icon: "🌐", title: "みんなで脱北",       desc: "VS脱北で対戦を1回プレイする" },
+  { id: "vs_first_win",   category: "vs", icon: "🏆", title: "国境の覇者",         desc: "VS脱北で初めて勝利する" },
+  { id: "vs_win_streak_3",category: "vs", icon: "😏", title: "ヤツもにっこり",     desc: "VS脱北で3連勝を達成する" },
+  { id: "vs_win_5",       category: "vs", icon: "👑", title: "脱北王",             desc: "VS脱北で累計5回勝利する" },
+  { id: "vs_surv_win",    category: "vs", icon: "🔥", title: "ラストサバイバー",   desc: "サバイバルモードで勝利する" },
+  { id: "vs_score_win",   category: "vs", icon: "⚡", title: "クラスの英雄",       desc: "スコアアタックモードで勝利する" },
+  { id: "vs_black_phone", category: "vs", icon: "☎", title: "黒電話",             desc: "名前を「金正恩」にしてプレイする", hidden: true },
+  { id: "vs_torishu_win", category: "vs", icon: "🎯", title: "悲願達成",           desc: "とりしゅーで勝利する" },
+  { id: "vs_score_10",    category: "vs", icon: "🏃", title: "いったりきたり",     desc: "スコアアタックで20回以上達成する" },
+  { id: "vs_boyo",        category: "vs", icon: "🛡", title: "ぼよんぼよーん",     desc: "防弾状態で相手に当たる" },
+  { id: "vs_otori",       category: "vs", icon: "🪤", title: "おとり大作戦",       desc: "閃光でスタンした相手が敵に捕まって脱落する" },
+  { id: "vs_omen_get",    category: "vs", icon: "🔮", title: "復活の兆し",         desc: "VS脱北で「復活の兆し」を入手する" },
+  { id: "vs_revive_ok",   category: "vs", icon: "✨", title: "不屈の脱北者",       desc: "VS脱北で復活チャンスに成功する" }
+];
+let achTab = "single";
+let achState = loadAch();
+let toastTimer = null;
+function loadAch() {
+  try {
+    const raw = localStorage.getItem(ACH_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        unlocked: p.unlocked || {},
+        itemUses: p.itemUses || 0,
+        clearCount: p.clearCount || 0,
+        clearedSkins: p.clearedSkins || {},
+        vsWins: p.vsWins || 0,
+        vsWinStreak: p.vsWinStreak || 0
+      };
+    }
+  } catch (e) {}
+  return { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0 };
+}
+function saveAch() {
+  try { localStorage.setItem(ACH_KEY, JSON.stringify(achState)); } catch (e) {}
+}
+function showAchToast(def) {
+  const el = document.getElementById("ach-toast");
+  if (!el) return;
+  el.textContent = "🎖 実績解除: " + def.icon + " " + def.title;
+  el.style.display = "block";
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.style.display = "none"; }, 3500);
+}
+function unlockAch(id) {
+  if (achState.unlocked[id]) return;
+  const def = ACH_DEFS.find(a => a.id === id);
+  if (!def) return;
+  achState.unlocked[id] = Date.now();
+  saveAch();
+  showAchToast(def);
+}
+function getVisibleAchDefs(tab = achTab) {
+  return ACH_DEFS.filter(a => {
+    const cat = a.category || "single";
+    if (cat !== tab) return false;
+    return !a.hidden || !!achState.unlocked[a.id];
+  });
+}
+function setAchTab(tab) {
+  if (tab !== "single" && tab !== "vs") return;
+  achTab = tab;
+  renderAch();
+}
+function renderAch() {
+  const tabSingle = document.getElementById("at-single");
+  const tabVs = document.getElementById("at-vs");
+  if (tabSingle) tabSingle.classList.toggle("active", achTab === "single");
+  if (tabVs) tabVs.classList.toggle("active", achTab === "vs");
+  const vis = getVisibleAchDefs(achTab);
+  const count = vis.filter(a => !!achState.unlocked[a.id]).length;
+  const tabName = achTab === "vs" ? "VS脱北" : "シングル脱北";
+  document.getElementById("ach-summary").textContent = `${tabName} 達成数: ${count} / ${vis.length}`;
+  const listEl = document.getElementById("ach-list");
+  listEl.innerHTML = vis.map(a => {
+    const ok = !!achState.unlocked[a.id];
+    const descTxt = ok ? a.desc : (a.lockedDesc ? a.lockedDesc : (a.hint ? a.hint : a.desc));
+    return `<div class="ach-item ${ok ? "unlocked" : "locked"}${a.hidden ? " hidden-ach" : ""}">
+      <div class="ach-icon">${ok ? a.icon : "🔒"}</div>
+      <div>
+        <div class="ach-title">${a.title}</div>
+        <div class="ach-desc" style="${a.id === "sugu_ni_kese" ? "white-space:nowrap;overflow:hidden;text-overflow:clip;color:#ff4444;" : ""}">${descTxt}</div>
+      </div>
+    </div>`;
+  }).join("");
+}
+function openAchModal() { renderAch(); document.getElementById("ach-modal").classList.add("open"); }
+function closeAchModal() { document.getElementById("ach-modal").classList.remove("open"); }
+function toggleAchModal() {
+  const m = document.getElementById("ach-modal");
+  if (m.classList.contains("open")) closeAchModal();
+  else openAchModal();
+}
+document.getElementById("at-single").addEventListener("click", () => { setAchTab("single"); sound(560, 0.04); });
+document.getElementById("at-vs").addEventListener("click", () => { setAchTab("vs"); sound(560, 0.04); });
+document.getElementById("ach-close").addEventListener("click", closeAchModal);
+document.getElementById("ach-reset").addEventListener("click", () => {
+  if (confirm("すべての実績をリセットしますか？")) {
+    achState = { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0 };
+    saveAch();
+    renderAch();
+  }
+});
+document.getElementById("ach-modal").addEventListener("click", e => {
+  if (e.target.id === "ach-modal") closeAchModal();
+});
+const RANK_MAX = 5;
+
+let gameMode = "normal"; // "normal" | "noitem" | "endless"
+const MODE_LIST = ["normal", "noitem", "endless"];
+let titleView = "root"; // "root" | "single"
+let rootCursor = 0; // 0:シングル脱北, 1:VS脱北, 2:実績, 3:設定
+const ROOT_MENU_RECTS = [
+  { idx: 0, x: W / 2 - 440, y: 185, w: 205, h: 110, label: "シングル脱北", sub: "1人プレイ・記録" },
+  { idx: 1, x: W / 2 - 215, y: 185, w: 205, h: 110, label: "VS脱北",       sub: "最大4人オンライン/CPU" },
+  { idx: 2, x: W / 2 + 10,  y: 185, w: 205, h: 110, label: "実績",         sub: "達成記録を確認" },
+  { idx: 3, x: W / 2 + 235, y: 185, w: 205, h: 110, label: "設定",         sub: "音量・キー・データ管理" }
+];
+let titleCursor = 0; // 0:モード, 1:キャラ, 2:スタート, 3:ランキング, 4:実績, 5:設定, 6:全画面
+let endCursor = 0; // 0:もう一度, 1:タイトルへ, 2:ランキング
+const END_MENU_RECTS = [
+  { idx: 0, x: W / 2 - 260, y: 294, w: 164, h: 36, label: "▶ もう一度" },
+  { idx: 1, x: W / 2 - 82,  y: 294, w: 164, h: 36, label: "⌂ タイトルへ (T)" },
+  { idx: 2, x: W / 2 + 96,  y: 294, w: 164, h: 36, label: "🏆 ランキング (R)" }
+];
+const SKIN_LIST = ["boy", "girl", "leader", "announcer", "s"];
+const SKIN_LABEL = {
+  boy: "男の子",
+  girl: "女の子",
+  leader: "総書記長",
+  announcer: "アナウンサー",
+  s: "とりしゅー"
+};
+let selectedSkin = "boy";
+
+function isSecretSkinUnlocked() {
+  return !!(achState.unlocked && achState.unlocked["first_clear"]) ||
+         (rankings.normal && rankings.normal.some(r => r.cleared));
+}
+
+const TITLE_MENU_RECTS = {
+  modes: [
+    { m: "normal",  x: W / 2 - 210, y: 158, w: 132, h: 28 },
+    { m: "noitem",  x: W / 2 - 66,  y: 158, w: 132, h: 28 },
+    { m: "endless", x: W / 2 + 78,  y: 158, w: 132, h: 28 }
+  ],
+  skins: [
+    { s: "boy",       x: W / 2 - 310, y: 210, w: 112, h: 28 },
+    { s: "girl",      x: W / 2 - 190, y: 210, w: 112, h: 28 },
+    { s: "leader",    x: W / 2 - 70,  y: 210, w: 112, h: 28 },
+    { s: "announcer", x: W / 2 + 50,  y: 210, w: 124, h: 28 },
+    { s: "s",         x: W / 2 + 182, y: 210, w: 128, h: 28 }
+  ],
+  items: [
+    { idx: 2, x: W / 2 - 110, y: 256, w: 220, h: 36, label: "▶ スタート" },
+    { idx: 3, x: W / 2 - 224, y: 304, w: 218, h: 32, label: "🏆 ランキング (R)" },
+    { idx: 4, x: W / 2 + 6,   y: 304, w: 218, h: 32, label: "← もどる" }
+  ]
+};
+let rankTab = "normal";
+let lastRankEntry = null; // ハイライト用
+let rankings = loadRankings();
+let best = { normal: 0, noitem: 0, endless: 0 };
+let bestTime = { normal: null, noitem: null };
+syncBestFromRankings();
+
+let startLevel = 1, ac = null;
+const BIND_KEY = "panmunjom_shuttle_binds_v1";
+const DEFAULT_BINDS = { left: "a", right: "d", up: "w", down: "s", item: " ", selfdestruct: "p", fullscreen: "f" };
+const BIND_LABELS = { left: "左へ移動", right: "右へ移動", up: "上へ移動", down: "下へ移動", item: "アイテム使用", selfdestruct: "自爆リセット", fullscreen: "全画面切替" };
+let keyBinds = loadBinds();
+let waitingBind = null;
+
+function loadBinds() {
+  try {
+    const raw = localStorage.getItem(BIND_KEY);
+    if (raw) return Object.assign({}, DEFAULT_BINDS, JSON.parse(raw));
+  } catch (e) {}
+  return Object.assign({}, DEFAULT_BINDS);
+}
+function saveBinds() {
+  try { localStorage.setItem(BIND_KEY, JSON.stringify(keyBinds)); } catch (e) {}
+}
+function fmtKeyName(k) {
+  if (k === " ") return "Space";
+  if (k === "arrowleft") return "←";
+  if (k === "arrowright") return "→";
+  if (k === "arrowup") return "↑";
+  if (k === "arrowdown") return "↓";
+  return k.length === 1 ? k.toUpperCase() : k;
+}
+function renderSettings() {
+  const mBtn = document.getElementById("set-mute-btn");
+  if (mBtn) {
+    mBtn.textContent = isMuted ? "OFF (ミュート)" : "ON";
+    mBtn.classList.toggle("active", !isMuted);
+  }
+  const listEl = document.getElementById("set-key-list");
+  if (listEl) {
+    listEl.innerHTML = Object.keys(DEFAULT_BINDS).map(act => {
+      const wait = waitingBind === act;
+      return `<div class="set-row">
+        <span>${BIND_LABELS[act]}</span>
+        <button class="key-btn ${wait ? "waiting" : ""}" data-act="${act}">${wait ? "キーを押してください..." : fmtKeyName(keyBinds[act])}</button>
+      </div>`;
+    }).join("");
+    listEl.querySelectorAll(".key-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        waitingBind = btn.getAttribute("data-act");
+        renderSettings();
+      });
+    });
+  }
+}
+function openSetModal() { waitingBind = null; renderSettings(); document.getElementById("set-modal").classList.add("open"); }
+function closeSetModal() { waitingBind = null; document.getElementById("set-modal").classList.remove("open"); }
+function toggleSetModal() {
+  const m = document.getElementById("set-modal");
+  if (m.classList.contains("open")) closeSetModal();
+  else openSetModal();
+}
+document.getElementById("set-close").addEventListener("click", closeSetModal);
+document.getElementById("set-modal").addEventListener("click", e => {
+  if (e.target.id === "set-modal") closeSetModal();
+});
+document.getElementById("set-mute-btn").addEventListener("click", () => { toggleMute(); renderSettings(); });
+document.getElementById("set-key-reset").addEventListener("click", () => {
+  keyBinds = Object.assign({}, DEFAULT_BINDS);
+  waitingBind = null;
+  saveBinds();
+  renderSettings();
+});
+document.getElementById("set-wipe-btn").addEventListener("click", () => {
+  if (!confirm("ランキング・実績・隠しキャラ解放状況・キーバインドをすべて消去します。本当によろしいですか？")) return;
+  if (!confirm("最終確認：この操作は取り消せません。本当に全データを消去しますか？")) return;
+  try {
+    localStorage.removeItem(RANK_KEY);
+    localStorage.removeItem(ACH_KEY);
+    localStorage.removeItem(BIND_KEY);
+  } catch (e) {}
+  rankings = { normal: [], noitem: [], endless: [] };
+  syncBestFromRankings();
+  achState = { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {} };
+  keyBinds = Object.assign({}, DEFAULT_BINDS);
+  selectedSkin = "boy";
+  lastRankEntry = null;
+  waitingBind = null;
+  renderSettings();
+  alert("すべてのプレイデータを消去しました。");
+});
+
+let isMuted = false;
+function toggleMute() {
+  isMuted = !isMuted;
+  ["bgm-audio", "caught-audio", "revive-audio"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.muted = isMuted;
+  });
+  if (document.getElementById("set-modal") && document.getElementById("set-modal").classList.contains("open")) {
+    renderSettings();
+  }
+}
+let keyC = false, keyO = false, keyY = false;
+let playerSkin = "default"; // "default" | "o" | "s"
+let altGuard = false;
+const altImgO = new Image();
+altImgO.src = "20120809-590404-1-L.png";
+const altImgS = new Image();
+altImgS.src = "DSC_0773.png";
+const toriCutinImgs = [altImgS, new Image(), new Image(), new Image()];
+toriCutinImgs[1].src = "tori1.png";
+toriCutinImgs[2].src = "tori2.png";
+toriCutinImgs[3].src = "young.png";
+function pickToriCutinIdx() {
+  const r = Math.random();
+  if (r < 0.10) return 1; // 10%: tori1.png
+  if (r < 0.20) return 2; // 10%: tori2.png
+  if (r < 0.30) return 3; // 10%: young.png
+  return 0;               // 70%: 通常のとりしゅー画像 (DSC_0773.png)
+}
+function getToriCutinImg(idx) {
+  const img = toriCutinImgs[idx || 0];
+  if (img && img.complete && img.naturalWidth > 0) return img;
+  return altImgS;
+}
+const guardImg = new Image();
+guardImg.src = "yutaka.webp";
+let st = {
+  mode: "title", msg: "", x: 70, y: 210, face: 1, walk: 0, laps: 0, level: 1, t: 0, target: 1, miss: 0, cd: 0,
+  lapInLevel: 0, flash: 0, item: null, items: [], speedT: 0, shieldT: 0, stunT: 0, itemTimer: 4, fxFlash: 0, elapsed: 0, newRank: 0
+};
+const dir = { l: 0, r: 0, u: 0, d: 0 };
+
+const MODE_LABEL = { normal: "通常", noitem: "ノーアイテム", endless: "エンドレス" };
+const ITEM_DEF = {
+  speed:  { name: "加速", color: "#3ec8ff", bg: "#0d4466", icon: "⚡" },
+  shield: { name: "防弾", color: "#ffd84a", bg: "#664c00", icon: "🛡" },
+  flash:  { name: "閃光", color: "#ffffff", bg: "#4a4a5a", icon: "💨" }
+};
+const ITEM_TYPES = ["speed", "shield", "flash"];
+
+function fmtTime(sec) {
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  const ms = Math.floor((sec % 1) * 100);
+  return String(m).padStart(2, "0") + ":" + String(s).padStart(2, "0") + "." + String(ms).padStart(2, "0");
+}
+function fmtDate(ts) {
+  const d = new Date(ts);
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mi = String(d.getMinutes()).padStart(2, "0");
+  return `${mm}/${dd} ${hh}:${mi}`;
+}
+
+function loadRankings() {
+  try {
+    const raw = localStorage.getItem(RANK_KEY);
+    if (raw) {
+      const p = JSON.parse(raw);
+      return {
+        normal: Array.isArray(p.normal) ? p.normal : [],
+        noitem: Array.isArray(p.noitem) ? p.noitem : [],
+        endless: Array.isArray(p.endless) ? p.endless : []
+      };
+    }
+  } catch (e) {}
+  return { normal: [], noitem: [], endless: [] };
+}
+function saveRankings() {
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(rankings)); } catch (e) {}
+}
+function syncBestFromRankings() {
+  ["normal", "noitem"].forEach(m => {
+    const list = rankings[m];
+    const clears = list.filter(r => r.cleared);
+    if (clears.length > 0) {
+      best[m] = GOAL;
+      bestTime[m] = clears[0].time;
+    } else if (list.length > 0) {
+      best[m] = list[0].laps;
+      bestTime[m] = null;
+    } else {
+      best[m] = 0;
+      bestTime[m] = null;
+    }
+  });
+  best.endless = rankings.endless.length > 0 ? rankings.endless[0].laps : 0;
+}
+function addRecord(mode, laps, time, cleared = false) {
+  const entry = { laps, time, cleared, date: Date.now() };
+  const list = rankings[mode];
+  list.push(entry);
+  if (mode === "endless") {
+    list.sort((a, b) => (b.laps - a.laps) || (b.time - a.time));
+  } else {
+    // 脱北成功者(cleared=true)を優先し、その中でタイムが速い順
+    // 粛清同士は回数が多い順、同じならタイムが長い順
+    list.sort((a, b) => {
+      const ac = a.cleared ? 1 : 0;
+      const bc = b.cleared ? 1 : 0;
+      if (ac !== bc) return bc - ac;
+      if (ac === 1) return a.time - b.time;
+      return (b.laps - a.laps) || (b.time - a.time);
+    });
+  }
+  const idx = list.indexOf(entry);
+  if (list.length > RANK_MAX) list.length = RANK_MAX;
+  saveRankings();
+  syncBestFromRankings();
+  lastRankEntry = idx < RANK_MAX ? entry : null;
+  return idx < RANK_MAX ? idx + 1 : 0;
+}
+
+function renderRanking(mode) {
+  rankTab = mode;
+  ["normal", "noitem", "endless"].forEach(m => {
+    document.getElementById("rt-" + m).classList.toggle("active", m === mode);
+  });
+  const list = rankings[mode];
+  const box = document.getElementById("rank-content");
+  if (!list.length) {
+    box.innerHTML = `<div class="rank-empty">まだ記録がありません。<br>${mode === "endless" ? "プレイして記録を残そう！" : "20回クリアで記録されます！"}</div>`;
+    return;
+  }
+  const isEnd = mode === "endless";
+  let html = `<table class="rank-tbl"><thead><tr><th>順位</th><th>回</th><th>${isEnd ? "生存タイム" : "記録/タイム"}</th><th>日時</th></tr></thead><tbody>`;
+  list.forEach((r, i) => {
+    const isMe = lastRankEntry && r.date === lastRankEntry.date && r.time === lastRankEntry.time;
+    const medal = i === 0 ? "🥇1位" : i === 1 ? "🥈2位" : i === 2 ? "🥉3位" : `${i + 1}位`;
+    const status = isEnd ? fmtTime(r.time) : (r.cleared ? `脱北 ${fmtTime(r.time)}` : `粛清 (${fmtTime(r.time)})`);
+    html += `<tr class="${isMe ? "me" : ""}"><td>${medal}</td><td>${r.laps}${isEnd ? "" : "/" + GOAL}</td><td>${status}</td><td>${fmtDate(r.date)}</td></tr>`;
+  });
+  html += `</tbody></table>`;
+  box.innerHTML = html;
+}
+function openRankModal(mode) {
+  renderRanking(mode || gameMode);
+  document.getElementById("rank-modal").classList.add("open");
+}
+function closeRankModal() {
+  document.getElementById("rank-modal").classList.remove("open");
+}
+function toggleRankModal() {
+  const m = document.getElementById("rank-modal");
+  if (m.classList.contains("open")) closeRankModal();
+  else openRankModal(gameMode);
+}
+document.getElementById("rank-close").addEventListener("click", closeRankModal);
+["normal", "noitem", "endless"].forEach(m => {
+  document.getElementById("rt-" + m).addEventListener("click", () => renderRanking(m));
+});
+document.getElementById("rank-clear").addEventListener("click", () => {
+  if (confirm(`「${MODE_LABEL[rankTab]}」モードのランキングをすべて削除しますか？`)) {
+    rankings[rankTab] = [];
+    saveRankings();
+    syncBestFromRankings();
+    renderRanking(rankTab);
+  }
+});
+document.getElementById("rank-modal").addEventListener("click", e => {
+  if (e.target.id === "rank-modal") closeRankModal();
+});
+
+function setMode(m) {
+  gameMode = m;
+  if (st.mode === "play" || st.mode === "ready") start();
+}
+
+const interval = L => Math.max(4.8, 6.2 - 0.3 * (L - 1));
+function sound(f, d) {
+  if (!ac || isMuted) return;
+  const o = ac.createOscillator(), gn = ac.createGain();
+  o.frequency.value = f; o.connect(gn); gn.connect(ac.destination); gn.gain.value = 0.05;
+  o.start(); o.stop(ac.currentTime + d);
+}
+function playExplosion() {
+  if (!ac || isMuted) return;
+  const now = ac.currentTime;
+  const dur = 0.75;
+  // ノイズ成分（爆風）
+  const len = Math.floor(ac.sampleRate * dur);
+  const buf = ac.createBuffer(1, len, ac.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
+  const ns = ac.createBufferSource();
+  ns.buffer = buf;
+  const flt = ac.createBiquadFilter();
+  flt.type = "lowpass";
+  flt.frequency.setValueAtTime(900, now);
+  flt.frequency.exponentialRampToValueAtTime(90, now + dur);
+  const ng = ac.createGain();
+  ng.gain.setValueAtTime(0.15, now);
+  ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  ns.connect(flt); flt.connect(ng); ng.connect(ac.destination);
+  ns.start(now); ns.stop(now + dur);
+  // 低音インパクト
+  const o = ac.createOscillator();
+  const og = ac.createGain();
+  o.type = "triangle";
+  o.frequency.setValueAtTime(140, now);
+  o.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+  og.gain.setValueAtTime(0.15, now);
+  og.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+  o.connect(og); og.connect(ac.destination);
+  o.start(now); o.stop(now + 0.5);
+}
+
+// BGM（Cキー押下: MP3ファイル再生 / 通常時: チップチューン風コンギョ再生）
+const bgmAudio = document.getElementById("bgm-audio");
+let bgmTimer = null, bgmStep = 0, bgmRate = 1.0;
+// チップチューン風「コンギョ (攻撃戦だ)」メロディ (E minor, 16分音符ベース)
+const BGM_NOTES = {
+  E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
+  C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99,
+  E3:164.81, G3:196.00, A3:220.00, B3:246.94, C4:261.63, D4:293.66, _:0
+};
+const BGM_MEL = [
+  "E4","E4","G4","A4","B4","B4","A4","G4","E4","E4","G4","A4","B4","_","B4","_",
+  "C5","C5","B4","A4","B4","B4","A4","G4","A4","G4","F4","E4","E4","_","_","_",
+  "E5","E5","D5","C5","B4","B4","A4","G4","A4","A4","B4","C5","B4","_","B4","_",
+  "E5","E5","D5","C5","B4","B4","A4","G4","A4","G4","F4","E4","E4","_","_","_"
+];
+const BGM_BASS = [
+  "E3","_","B3","_","E3","_","B3","_","E3","_","B3","_","E3","_","B3","_",
+  "C4","_","G3","_","G3","_","D4","_","A3","_","B3","_","E3","_","E3","_",
+  "E3","_","B3","_","G3","_","D4","_","A3","_","E3","_","B3","_","B3","_",
+  "C4","_","G3","_","G3","_","D4","_","A3","_","B3","_","E3","_","E3","_"
+];
+function playBgmTone(freq, dur, type, vol) {
+  if (!ac || !freq || isMuted) return;
+  const now = ac.currentTime;
+  const o = ac.createOscillator(), gn = ac.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(freq, now);
+  gn.gain.setValueAtTime(vol, now);
+  gn.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  o.connect(gn); gn.connect(ac.destination);
+  o.start(now); o.stop(now + dur);
+}
+function stopBgm() {
+  if (bgmAudio) {
+    bgmAudio.pause();
+    bgmAudio.currentTime = 0;
+  }
+  const ca = document.getElementById("caught-audio");
+  if (ca) {
+    ca.pause();
+    ca.currentTime = 0;
+  }
+  const ra = document.getElementById("revive-audio");
+  if (ra) {
+    ra.pause();
+    ra.currentTime = 0;
+  }
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    bgmTimer = null;
+  }
+}
+function setBgmRate(rate) {
+  if (bgmRate === rate) return;
+  bgmRate = rate;
+  if (bgmAudio) {
+    bgmAudio.playbackRate = rate;
+  }
+  if (bgmTimer) {
+    clearInterval(bgmTimer);
+    startBgmChipLoop();
+  }
+}
+function resumeBgmAfterRevive() {
+  const targetRate = (bgmRate > 1.0 ? bgmRate : 1.0) * 1.2;
+  if (keyC) startBgmMp3();
+  else startBgmChip();
+  setBgmRate(targetRate);
+}
+function startBgmChipLoop() {
+  const stepMs = 135 / bgmRate;
+  bgmTimer = setInterval(() => {
+    const m = BGM_NOTES[BGM_MEL[bgmStep % BGM_MEL.length]];
+    const b = BGM_NOTES[BGM_BASS[bgmStep % BGM_BASS.length]];
+    if (m) playBgmTone(m, 0.12 / bgmRate, "square", 0.008);
+    if (b) playBgmTone(b, 0.18 / bgmRate, "triangle", 0.01);
+    bgmStep++;
+  }, stepMs);
+}
+function startBgmMp3() {
+  stopBgm();
+  bgmRate = 1.0;
+  if (bgmAudio) {
+    bgmAudio.currentTime = 0;
+    bgmAudio.playbackRate = 1.0;
+    bgmAudio.volume = 0.04;
+    bgmAudio.muted = isMuted;
+    bgmAudio.play().catch(() => {});
+  }
+}
+function startBgmChip() {
+  stopBgm();
+  bgmRate = 1.0;
+  if (!ac) return;
+  if (ac.state === "suspended") ac.resume().catch(() => {});
+  bgmStep = 0;
+  startBgmChipLoop();
+}
+
+function goTitle() {
+  stopBgm();
+  closeRankModal();
+  st.mode = "title";
+  st.msg = "";
+  st.anim = null;
+}
+
+function randPos(x0, x1, y0, y1, ok) {
+  let x, y;
+  for (let k = 0; k < 40; k++) { x = x0 + Math.random() * (x1 - x0); y = y0 + Math.random() * (y1 - y0); if (ok(x, y)) break; }
+  return [x, y];
+}
+function addChaser() { return { chaser: true, x: W * (0.3 + Math.random() * 0.4), y: Math.random() < 0.5 ? F.y0 : F.y1, grace: 1.2 }; }
+function addShooter() {
+  const top = st.shooters.filter(h => h.y < H / 2).length, bot = st.shooters.length - top;
+  const up = top === bot ? Math.random() < 0.5 : top < bot;
+  const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 170));
+  st.shooters.push({ x, y: up ? 128 : H - 18, t: -st.shooters.length * 0.7, aim: null, flash: 0 });
+}
+function spawnItem() {
+  if (gameMode === "noitem" || st.items.length >= 2) return;
+  const [x, y] = randPos(190, W - 190, F.y0 + 14, F.y1 - 14,
+    (x, y) => Math.hypot(x - st.x, y - st.y) > 130 &&
+              st.mines.every(m => Math.hypot(x - m.x, y - m.y) > 55) &&
+              st.items.every(it => Math.hypot(x - it.x, y - it.y) > 120)
+  );
+  const type = ITEM_TYPES[(Math.random() * ITEM_TYPES.length) | 0];
+  st.items.push({ x, y, type, life: 16 });
+}
+function useItem() {
+  if (gameMode === "noitem" || st.mode !== "play" || !st.item) return;
+  const type = st.item;
+  st.item = null;
+  achState.itemUses = (achState.itemUses || 0) + 1;
+  if (st.mode === "play") { st.usedItemThisRun = true; st.usedItemTypes = st.usedItemTypes || {}; st.usedItemTypes[type] = true; }
+  saveAch();
+  if (achState.itemUses >= 50) unlockAch("item_50");
+  if (achState.itemUses >= 100) unlockAch("item_5");
+  if (type === "speed") {
+    st.speedT = 4.0;
+    st.msg = "⚡ 加速発動！(4秒)";
+    sound(660, 0.08); setTimeout(() => sound(990, 0.14), 70);
+  } else if (type === "shield") {
+    st.shieldT = 5.0;
+    st.msg = "🛡 防弾発動！(5秒)";
+    sound(520, 0.1); setTimeout(() => sound(780, 0.16), 90);
+  } else if (type === "flash") {
+    st.stunT = 4.0;
+    st.fxFlash = 0.45;
+    st.bullets = [];
+    st.detect = 0;
+    for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
+    for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
+    st.msg = "💨 閃光炸裂！敵を足止め＆弾消去！";
+    sound(1400, 0.12); setTimeout(() => sound(180, 0.35), 80);
+  }
+  if (st.speedT > 0 && st.shieldT > 0 && st.stunT > 0) unlockAch("nissy");
+}
+function win() {
+  const wasUnlocked = isSecretSkinUnlocked();
+  stopBgm();
+  st.mode = "clear";
+  endCursor = 0;
+  st.newRank = addRecord(gameMode, st.laps, st.elapsed, true);
+  achState.clearCount = (achState.clearCount || 0) + 1;
+  if (!achState.clearedSkins) achState.clearedSkins = {};
+  if (SKIN_LIST.includes(playerSkin)) achState.clearedSkins[playerSkin] = true;
+  saveAch();
+  unlockAch("first_clear");
+  unlockAch("staff_credit");
+  if (gameMode === "noitem") {
+    unlockAch("noitem_clr");
+    if (st.elapsed < 90) unlockAch("hiragana_esc");
+  }
+  if (gameMode === "normal") {
+    if (!st.usedItemThisRun) unlockAch("shibari_play");
+    if (st.elapsed < 85) unlockAch("escape_man");
+    if (st.elapsed < 75) unlockAch("re_escape_man");
+  }
+  if (playerSkin === "leader") unlockAch("leader_clear");
+  if (playerSkin === "o" && st.revived) unlockAch("oe_abayo");
+  if (SKIN_LIST.every(s => achState.clearedSkins[s])) unlockAch("all_5_clear");
+  if (achState.clearCount >= 10) unlockAch("clear_10");
+  if (st.usedItemTypes && st.usedItemTypes.speed && !st.usedItemTypes.shield && !st.usedItemTypes.flash) unlockAch("speed_star");
+  st.justUnlockedSecret = (!wasUnlocked && gameMode === "normal");
+  st.msg = "";
+  sound(1320, 0.3); setTimeout(() => sound(1760, 0.4), 250);
+}
+function endGame(m, type, solo) {
+  if (playerSkin === "o" && !st.revived) {
+    st.revived = true;
+    stopBgm();
+    const ra = document.getElementById("revive-audio");
+    if (ra) {
+      ra.currentTime = 30;
+      ra.volume = 0.12;
+      ra.muted = isMuted;
+      ra.play().catch(() => {});
+    }
+    st.mode = "reviving";
+    st.reviveT = 0;
+    st.msg = "";
+    st.bullets = [];
+    st.detect = 0;
+    for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
+    for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
+    playExplosion();
+    const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f"];
+    st.anim = {
+      type: "revive_mine",
+      t: 0,
+      parts: Array.from({ length: 56 }, () => {
+        const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.8, v = 140 + Math.random() * 380;
+        const tx = st.x + (Math.random() - 0.5) * 18;
+        const ty = st.y + (Math.random() - 0.5) * 32;
+        return {
+          x: tx, y: ty, tx, ty, sx: tx, sy: ty,
+          vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+          r: Math.random() * 6, vr: (Math.random() - 0.5) * 16,
+          s: 3 + Math.random() * 5, c: C[(Math.random() * C.length) | 0],
+          gy: st.y + 18 + (Math.random() - 0.5) * 20, rest: false
+        };
+      })
+    };
+    return;
+  }
+  stopBgm();
+  if (m && m.includes("大江裕")) {
+    unlockAch("oe_recital");
+    const ca = document.getElementById("caught-audio");
+    if (ca) {
+      ca.currentTime = 0;
+      ca.volume = 0.15;
+      ca.muted = isMuted;
+      ca.play().catch(err => console.warn("first_song 再生失敗:", err));
+    }
+  }
+  if (m && m.includes("軍用犬")) unlockAch("dog_bite");
+  if (type === "mine" || type === "shot") unlockAch("mine_blast");
+  if (type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
+  if (gameMode === "endless" && st.laps >= 20) unlockAch("endless_15");
+  if (gameMode === "endless" && st.laps >= 100) unlockAch("endless_100");
+  st.mode = "dying";
+  if (st.laps > 0 || st.elapsed >= 1) {
+    st.newRank = addRecord(gameMode, st.laps, st.elapsed, false);
+  } else {
+    st.newRank = 0;
+  }
+  st.msg = m;
+  const effType = (playerSkin === "o" && st.revived) ? "mine" : ((type === "shot") ? "mine" : (type || "caught"));
+  st.anim = { type: effType, t: 0, dir: st.lastHit || 1, solo: !!solo };
+  if (effType === "mine") {
+    playExplosion();
+    const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f"];
+    st.anim.parts = Array.from({ length: 56 }, () => {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.8, v = 140 + Math.random() * 380;
+      return { x: st.x + (Math.random() - .5) * 14, y: st.y + (Math.random() - .5) * 30, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+        r: Math.random() * 6, vr: (Math.random() - .5) * 16, s: 3 + Math.random() * 5, c: C[(Math.random() * C.length) | 0], gy: st.y + 18 + (Math.random() - .5) * 20, rest: false };
+    });
+  }
+}
+function moveSoldiers(dt) {
+  const safe = st.x < 105 || st.x > W - 105;
+  const inv = st.shieldT > 0;
+  const stunned = st.stunT > 0;
+  const o = st.soldiers[0];
+  o.grace = Math.max(0, o.grace - dt);
+  if (!stunned) {
+    const sp = o.grace > 0 ? 0 : Math.min(200, 95 + 8 * st.level);
+    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy) || 1;
+    o.x = Math.max(110, Math.min(W - 110, o.x + dx / d * sp * dt));
+    o.y = Math.max(F.y0, Math.min(F.y1, o.y + dy / d * sp * dt));
+    if (!inv && o.grace <= 0 && Math.hypot(st.x - o.x, st.y - o.y) < 20) { endGame(altGuard ? "大江裕に捕まった！" : "兵士に捕まった！", "caught"); return; }
+  }
+  if (updateEnemies(dt, safe, inv, stunned)) return;
+  const cd = Math.max(1.3, 2.8 - 0.15 * st.level);
+  for (const h of st.shooters) {
+    h.flash = Math.max(0, h.flash - dt);
+    if (safe || stunned) { h.aim = null; if (h.t > 0) h.t = 0; continue; }
+    h.t += dt;
+    if (!h.aim && h.t >= cd - 0.6 && h.t < cd) h.aim = { x: st.x, y: st.y - 12 };
+    if (h.t >= cd) {
+      const a = h.aim || { x: st.x, y: st.y - 12 }, ex = a.x - h.x, ey = a.y - (h.y - 20), l = Math.hypot(ex, ey) || 1;
+      st.bullets.push({ x: h.x, y: h.y - 20, vx: ex / l * 250, vy: ey / l * 250 });
+      h.t = 0; h.aim = null; h.flash = 0.12; sound(150, 0.08);
+    }
+  }
+  for (const b of st.bullets) {
+    b.x += b.vx * dt; b.y += b.vy * dt;
+    if (!safe && !inv && Math.hypot(b.x - st.x, b.y - (st.y - 12)) < 14) { st.lastHit = b.vx >= 0 ? 1 : -1; endGame("撃たれた！", "shot"); return; }
+  }
+  st.bullets = st.bullets.filter(b => b.x > 105 && b.x < W - 105 && b.y > 0 && b.y < H);
+}
+const NEW = { 2: "地雷", 3: "見回り兵・軍用犬", 4: "ミサイル", 5: "増援" };
+function addMine() {
+  const [x, y] = randPos(220, W - 220, F.y0 + 15, F.y1 - 15, (x, y) => Math.hypot(x - st.x, y - st.y) > 160 && st.mines.every(m => Math.hypot(x - m.x, y - m.y) > 90));
+  st.mines.push({ x, y, grace: 1.2 });
+}
+function addPatrol() {
+  const [x, y] = randPos(260, W - 260, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 160 && st.patrols.every(p => Math.abs(x - p.x) > 150));
+  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * 110, grace: 1.5 });
+}
+function addDog() {
+  const [x, y] = randPos(250, W - 250, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 350);
+  st.dogs.push({ x, y, vx: (Math.random() < 0.5 ? 1 : -1) * 70, mode: "idle", t: 0, ux: 1, uy: 0, grace: 1.5 });
+}
+function addLight() {
+  // ミサイル発射枠（st.lightsをそのまま管理配列として使用）
+  st.lights.push({ state: "wait", t: 0.5 + Math.random() * 1.2, tx: 0, ty: 0, x: 0, y: 0, sx: 0, sy: 0, r: 95, grace: 1.5 });
+}
+function spawnLevel(L) {
+  if (L === 1) { addShooter(0); addShooter(1); } else if (st.shooters.length < 6) addShooter(st.shooters.length);
+  if (L === 2) for (let i = 0; i < 4; i++) addMine(i);
+  if (L === 3) { addPatrol(0); addPatrol(1); addDog(); }
+  if (L === 4) addLight(0);
+  if (L >= 5) {
+    if (st.patrols.length < 4) addPatrol(st.patrols.length);
+    if (st.lights.length < 2) addLight(1);
+    if (st.mines.length < (gameMode === "endless" ? 12 : 8)) addMine(st.mines.length);
+    if (gameMode === "endless" && L >= 7 && st.dogs.length < 2) addDog();
+  }
+}
+function lightPos(L) { const t = (st.clock || 0) * L.sp + L.ph; return { x: W / 2 + Math.sin(t) * (W / 2 - 260), y: (F.y0 + F.y1) / 2 + Math.sin(t * 1.7) * 90 }; }
+function updateEnemies(dt, safe, inv, stunned) {
+  const px = st.x, py = st.y;
+  if (!stunned) st.clock += dt;
+  for (const m of st.mines) {
+    m.grace = Math.max(0, m.grace - dt);
+    if (!inv && m.grace <= 0 && Math.hypot(px - m.x, py - m.y) < 16) { if (st.speedT > 0) unlockAch("anata_no_mune"); endGame("地雷を踏んだ！", "mine", true); return true; }
+  }
+  for (const p of st.patrols) {
+    p.grace = Math.max(0, p.grace - dt);
+    if (p.grace > 0 || stunned) continue;
+    p.y += p.vy * dt;
+    if (p.y < F.y0 || p.y > F.y1) { p.vy = -p.vy; p.y = Math.max(F.y0, Math.min(F.y1, p.y)); }
+    if (!inv && Math.hypot(px - p.x, py - p.y) < 22) { endGame(altGuard ? "見回りの大江裕に見つかった！" : "見回りの兵士に見つかった！", "caught", true); return true; }
+  }
+  for (const d of st.dogs) {
+    d.grace = Math.max(0, d.grace - dt);
+    if (d.grace > 0 || stunned) continue;
+    d.t += dt;
+    if (d.mode === "idle") {
+      d.x += d.vx * dt; if (d.x < 200 || d.x > W - 200) d.vx = -d.vx;
+      if (!safe && !inv && d.t > 0.8 && Math.hypot(px - d.x, py - d.y) < 300) {
+        d.mode = "wind"; d.t = 0; const dx = px - d.x, dy = py - d.y, l = Math.hypot(dx, dy) || 1; d.ux = dx / l; d.uy = dy / l; sound(200, 0.15);
+      }
+    } else if (d.mode === "wind") { if (d.t > 0.5) { d.mode = "dash"; d.t = 0; } }
+    else if (d.mode === "dash") { d.x += d.ux * 420 * dt; d.y += d.uy * 420 * dt; if (d.t > 0.7) { d.mode = "rest"; d.t = 0; } }
+    else if (d.t > 1.0) { d.mode = "idle"; d.t = 0; }
+    d.x = Math.max(120, Math.min(W - 120, d.x)); d.y = Math.max(F.y0, Math.min(F.y1, d.y));
+    if (!safe && !inv && Math.hypot(px - d.x, py - d.y) < 18) { endGame("軍用犬に噛まれた！", "caught", true); return true; }
+  }
+  for (const L of st.lights) {
+    L.grace = Math.max(0, L.grace - dt);
+    if (stunned || L.grace > 0) continue;
+    L.t -= dt;
+    if (L.state === "wait") {
+      if (L.t <= 0) {
+        // 画面外（上空）からプレイヤー付近（安全地帯外）を狙って飛来開始
+        const tx = Math.max(150, Math.min(W - 150, px + (Math.random() - 0.5) * 260));
+        const ty = Math.max(F.y0 + 18, Math.min(F.y1 - 18, py + (Math.random() - 0.5) * 140));
+        L.tx = tx; L.ty = ty;
+        L.sx = tx + (Math.random() < 0.5 ? -260 : 260);
+        L.sy = -120;
+        L.x = L.sx; L.y = L.sy;
+        L.state = "fly";
+        L.t = 1.4; // 飛来＋着弾点点滅の時間
+        sound(520, 0.14);
+      }
+    } else if (L.state === "fly") {
+      const k = 1 - Math.max(0, L.t) / 1.4;
+      L.x = L.sx + (L.tx - L.sx) * k;
+      L.y = L.sy + (L.ty - L.sy) * k;
+      if (L.t <= 0) {
+        L.state = "boom";
+        L.t = 0.55;
+        st.fxFlash = Math.max(st.fxFlash, 0.25);
+        playExplosion();
+        if (!safe && !inv && Math.hypot(px - L.tx, py - L.ty) < L.r) {
+          endGame("ミサイルで吹き飛ばされた！", "mine", true);
+          return true;
+        }
+      }
+    } else if (L.state === "boom") {
+      if (L.t <= 0) {
+        L.state = "wait";
+        L.t = Math.max(2.0, 4.2 - 0.25 * st.level) + Math.random() * 1.4;
+      }
+    }
+  }
+  st.detect = 0;
+  return false;
+}
+function drawDog(d) {
+  const f = d.mode === "dash" ? (d.ux >= 0 ? 1 : -1) : (d.vx >= 0 ? 1 : -1), x = d.x, y = d.y + 18, hot = d.mode === "wind" || d.mode === "dash";
+  const sw = Math.sin(performance.now() / (d.mode === "dash" ? 40 : 160)) * (d.mode === "rest" || d.mode === "wind" || st.stunT > 0 ? 0 : 4);
+  g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 18, 4, 0, 0, 7); g.fill();
+  g.fillStyle = "#2f2218"; g.fillRect(x - 12 + sw, y - 9, 4, 9); g.fillRect(x - 5 - sw, y - 9, 4, 9); g.fillRect(x + 3 + sw, y - 9, 4, 9); g.fillRect(x + 9 - sw, y - 9, 4, 9);
+  g.fillStyle = "#4a3626"; g.fillRect(x - 15, y - 21, 30, 13);
+  g.fillRect(f > 0 ? x + 11 : x - 23, y - 29, 12, 11);
+  g.fillStyle = "#2f2218"; g.fillRect(f > 0 ? x + 12 : x - 20, y - 33, 4, 5); g.fillRect(f > 0 ? x + 18 : x - 26, y - 22, 6, 4);
+  g.fillRect(f > 0 ? x - 21 : x + 15, y - 21, 6, 3);
+  g.fillStyle = hot ? "#f22" : "#fff"; g.fillRect(f > 0 ? x + 19 : x - 21, y - 26, 3, 3);
+  if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", x, y - 40); }
+  else if (d.mode === "wind") { g.fillStyle = "#f33"; g.font = "bold 24px monospace"; g.textAlign = "center"; g.fillText("!", x, y - 42); }
+}
+function start() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  closeRankModal();
+  if (keyC) startBgmMp3();
+  else startBgmChip();
+  if (keyO && keyY) {
+    playerSkin = "s";
+    altGuard = true;
+  } else if (keyO) {
+    playerSkin = "o";
+    altGuard = false;
+    unlockAch("oe_shawshank");
+  } else {
+    playerSkin = (selectedSkin === "s" && !isSecretSkinUnlocked()) ? "boy" : selectedSkin;
+    altGuard = false;
+  }
+  st = {
+    mode: "ready", cd: 3, x: LX[0], y: (F.y0 + F.y1) / 2, face: 1, walk: 0, level: startLevel, lapInLevel: 0, laps: 0,
+    target: 1, t: 0, miss: 0, msg: "", flash: 0, item: null, items: [], speedT: 0, shieldT: 0, stunT: 0, itemTimer: 3.5, fxFlash: 0, elapsed: 0, newRank: 0,
+    revived: false, reviveT: 0, nearGoalT: 0, fastBgm: false, usedItemThisRun: false, usedItemTypes: {}, jiketsuUsed: false, jiketsuT: 0, jiketsuWillRevive: false
+  };
+  st.soldiers = [addChaser()]; st.shooters = []; st.bullets = []; st.mines = []; st.patrols = []; st.dogs = []; st.lights = []; st.clock = 0; st.detect = 0;
+  for (let L = 1; L <= startLevel; L++) spawnLevel(L);
+}
+function beat() {
+  if (Math.abs(st.x - LX[st.target]) < ZONE) {
+    st.laps++; st.lapInLevel++; st.target ^= 1; st.miss = 0; st.msg = "OK!"; st.flash = 0.25; sound(880, 0.12);
+    if (gameMode !== "endless" && st.laps >= 15 && !st.fastBgm) {
+      st.fastBgm = true;
+      st.nearGoalT = 3.5;
+      setBgmRate(1.2);
+    }
+    if (st.lapInLevel >= LAPS_PER_LEVEL) { st.level++; st.lapInLevel = 0; spawnLevel(st.level); st.msg = "レベル " + st.level + "！" + (NEW[st.level] ? " 新手:" + NEW[st.level] : ""); setTimeout(() => sound(1320, 0.25), 150); }
+  } else {
+    st.miss++; st.msg = "間に合わない！"; sound(260, 0.3);
+    if (st.miss >= 2) {
+      endGame("時間切れ…力尽きた！", "tired");
+    }
+  }
+}
+
+function keyFlag(e, v) {
+  const k = e.key.toLowerCase();
+  if (k === "arrowleft" || k === keyBinds.left) dir.l = v;
+  else if (k === "arrowright" || k === keyBinds.right) dir.r = v;
+  else if (k === "arrowup" || k === keyBinds.up) dir.u = v;
+  else if (k === "arrowdown" || k === keyBinds.down) dir.d = v;
+  else return false;
+  return true;
+}
+function isTypingInInput(e) {
+  const el = (e && e.target) || document.activeElement;
+  if (!el) return false;
+  const tag = (el.tagName || "").toUpperCase();
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el.isContentEditable;
+}
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  if (k === "c") keyC = true;
+  if (k === "o") keyO = true;
+  if (k === "y") keyY = true;
+  const setOpen = document.getElementById("set-modal").classList.contains("open");
+  if (setOpen && waitingBind) {
+    e.preventDefault();
+    if (e.key === "Escape") { waitingBind = null; renderSettings(); return; }
+    keyBinds[waitingBind] = k;
+    waitingBind = null;
+    saveBinds();
+    renderSettings();
+    return;
+  }
+  if (k === keyBinds.fullscreen && !e.repeat && !isTypingInInput(e) && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    toggleFs();
+    return;
+  }
+  const olEntryOpen = document.getElementById("online-entry-modal").classList.contains("open");
+  if (OL.active || olEntryOpen) {
+    // オンライン対戦中・入室モーダル中はタイトル画面のキー操作を一切反応させない
+    if (OL.active && OL.phase === "play") keyFlag(e, 1);
+    return;
+  }
+  const rankOpen = document.getElementById("rank-modal").classList.contains("open");
+  const achOpen = document.getElementById("ach-modal").classList.contains("open");
+  if (e.key === "Escape") { if (rankOpen) closeRankModal(); if (achOpen) closeAchModal(); if (setOpen) closeSetModal(); return; }
+  if (k === "g" && st.mode !== "play" && st.mode !== "ready" && !rankOpen && !achOpen) { toggleSetModal(); return; }
+  if (k === "r" && !achOpen && !setOpen) { toggleRankModal(); return; }
+  if (k === "h" && st.mode !== "play" && st.mode !== "ready" && !rankOpen && !setOpen) { toggleAchModal(); return; }
+  if (rankOpen || achOpen || setOpen) {
+    if (achOpen && (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d")) {
+      e.preventDefault();
+      setAchTab(achTab === "single" ? "vs" : "single");
+      sound(560, 0.04);
+      return;
+    }
+    if ((e.key === " " || e.key === "Enter") && !setOpen) {
+      e.preventDefault();
+      if (rankOpen) closeRankModal();
+      if (achOpen) closeAchModal();
+    }
+    return;
+  }
+  if (st.mode === "title") {
+    if (titleView === "root") {
+      if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") {
+        e.preventDefault();
+        rootCursor = (rootCursor + 3) % 4;
+        sound(520, 0.04);
+        return;
+      }
+      if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") {
+        e.preventDefault();
+        rootCursor = (rootCursor + 1) % 4;
+        sound(520, 0.04);
+        return;
+      }
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (rootCursor === 0) { titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        else if (rootCursor === 1) { openOnlineEntryModal(); }
+        else if (rootCursor === 2) { openAchModal(); }
+        else if (rootCursor === 3) { openSetModal(); }
+        return;
+      }
+      return;
+    }
+    if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
+    if (k === "arrowup" || k === "w") {
+      e.preventDefault();
+      const upMap = { 0: 3, 1: 0, 2: 1, 3: 2, 4: 2 };
+      titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2;
+      sound(520, 0.04);
+      return;
+    }
+    if (k === "arrowdown" || k === "s") {
+      e.preventDefault();
+      const downMap = { 0: 1, 1: 2, 2: 3, 3: 0, 4: 0 };
+      titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2;
+      sound(520, 0.04);
+      return;
+    }
+    if (titleCursor === 0 && (k === "arrowleft" || k === "a")) {
+      e.preventDefault();
+      const idx = (MODE_LIST.indexOf(gameMode) + 2) % 3;
+      setMode(MODE_LIST[idx]);
+      sound(660, 0.05);
+      return;
+    }
+    if (titleCursor === 0 && (k === "arrowright" || k === "d")) {
+      e.preventDefault();
+      const idx = (MODE_LIST.indexOf(gameMode) + 1) % 3;
+      setMode(MODE_LIST[idx]);
+      sound(660, 0.05);
+      return;
+    }
+    if (titleCursor === 1 && (k === "arrowleft" || k === "a")) {
+      e.preventDefault();
+      const avail = isSecretSkinUnlocked() ? SKIN_LIST : SKIN_LIST.filter(s => s !== "s");
+      const cur = Math.max(0, avail.indexOf(selectedSkin));
+      selectedSkin = avail[(cur + avail.length - 1) % avail.length];
+      sound(660, 0.05);
+      return;
+    }
+    if (titleCursor === 1 && (k === "arrowright" || k === "d")) {
+      e.preventDefault();
+      const avail = isSecretSkinUnlocked() ? SKIN_LIST : SKIN_LIST.filter(s => s !== "s");
+      const cur = Math.max(0, avail.indexOf(selectedSkin));
+      selectedSkin = avail[(cur + 1) % avail.length];
+      sound(660, 0.05);
+      return;
+    }
+    if (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d") {
+      if (titleCursor === 3 || titleCursor === 4) {
+        e.preventDefault();
+        titleCursor = titleCursor === 3 ? 4 : 3;
+        sound(520, 0.04);
+        return;
+      }
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2) start();
+      else if (titleCursor === 3) openRankModal(gameMode);
+      else if (titleCursor === 4) { titleView = "root"; sound(440, 0.05); }
+      return;
+    }
+  }
+  if (st.mode === "end" || st.mode === "clear") {
+    if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") {
+      e.preventDefault();
+      endCursor = (endCursor + 2) % 3;
+      sound(520, 0.04);
+      return;
+    }
+    if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") {
+      e.preventDefault();
+      endCursor = (endCursor + 1) % 3;
+      sound(520, 0.04);
+      return;
+    }
+    if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (endCursor === 0) start();
+      else if (endCursor === 1) goTitle();
+      else if (endCursor === 2) openRankModal(gameMode);
+      return;
+    }
+  }
+  if (k === keyBinds.item) {
+    e.preventDefault();
+    if (st.mode === "play") useItem();
+    return;
+  }
+  if (k === "t" && (st.mode === "end" || st.mode === "clear")) { goTitle(); return; }
+  // プレイ中（play/ready）はナンバーキーでのモード切替を無効化
+  if (st.mode !== "play" && st.mode !== "ready") {
+    if (e.key === "1") { setMode("normal"); return; }
+    if (e.key === "2") { setMode("noitem"); return; }
+    if (e.key === "3") { setMode("endless"); return; }
+  }
+  if (k === keyBinds.selfdestruct && st.mode === "dying" && st.anim && !st.jiketsuUsed &&
+      (st.anim.type === "caught" || (playerSkin === "o" && st.revived && st.anim.type === "mine"))) {
+    st.jiketsuUsed = true;
+    st.jiketsuFromMine = (st.anim.type === "mine");
+    st.mode = "jiketsu_cutin";
+    st.jiketsuT = 0;
+    st.jiketsuToriIdx = (playerSkin === "s") ? pickToriCutinIdx() : 0;
+    const rq = Math.random();
+    const normalQuotes = [
+      "「ただでは死なんぞ...!」",
+      "「まだ死ねねぇ！」",
+      "「ショータイムはここからだ」",
+      "「ただで終わると思うなよ」",
+      "「復活チャ～～～～ンス！！！」"
+    ];
+    st.jiketsuSugu = false;
+    if (rq < 0.01) {
+      st.jiketsuQuote = "すぐにけせ";
+      st.jiketsuSugu = true;
+      st.jiketsuWillRevive = true; // 確定で復活
+      unlockAch("sugu_ni_kese");
+    } else if (rq < 0.06) {
+      st.jiketsuQuote = "「私に嘘はつかないで～！！！」";
+      st.jiketsuWillRevive = Math.random() < 0.10;
+      unlockAch("vivant_assassin");
+    } else if (rq < 0.11) {
+      st.jiketsuQuote = "「何度でも蘇るさ」";
+      st.jiketsuWillRevive = Math.random() < 0.10;
+      unlockAch("castle_in_sky");
+    } else {
+      st.jiketsuQuote = normalQuotes[(Math.random() * normalQuotes.length) | 0];
+      st.jiketsuWillRevive = Math.random() < 0.10;
+    }
+    st.msg = "";
+    sound(220, 0.18); setTimeout(() => sound(165, 0.28), 120);
+    return;
+  }
+  if (k === keyBinds.selfdestruct && (st.mode === "play" || st.mode === "ready")) { endGame("自爆！", "mine", true); return; }
+  if (k === "m") { toggleMute(); return; }
+  if (keyFlag(e, 1)) e.preventDefault();
+});
+addEventListener("keyup", e => {
+  if (e.key.toLowerCase() === "c") keyC = false;
+  if (e.key.toLowerCase() === "o") keyO = false;
+  if (e.key.toLowerCase() === "y") keyY = false;
+  keyFlag(e, 0);
+});
+addEventListener("blur", () => { dir.l = dir.r = dir.u = dir.d = 0; keyC = false; keyO = false; keyY = false; });
+cv.addEventListener("pointerdown", e => {
+  const olEntryOpen = document.getElementById("online-entry-modal").classList.contains("open");
+  if (OL.active || olEntryOpen) return;
+  if (st.mode === "end" || st.mode === "clear") {
+    const r = cv.getBoundingClientRect();
+    const mx = (e.clientX - r.left) * (W / r.width);
+    const my = (e.clientY - r.top) * (H / r.height);
+    for (const b of END_MENU_RECTS) {
+      if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+        endCursor = b.idx;
+        if (b.idx === 0) start();
+        else if (b.idx === 1) goTitle();
+        else if (b.idx === 2) openRankModal(gameMode);
+        return;
+      }
+    }
+    return;
+  }
+  if (st.mode !== "title") return;
+  const r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (W / r.width);
+  const my = (e.clientY - r.top) * (H / r.height);
+  if (titleView === "root") {
+    for (const rb of ROOT_MENU_RECTS) {
+      if (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
+        rootCursor = rb.idx;
+        if (rb.idx === 0) { titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        else if (rb.idx === 1) { openOnlineEntryModal(); }
+        else if (rb.idx === 2) { openAchModal(); }
+        else if (rb.idx === 3) { openSetModal(); }
+        return;
+      }
+    }
+    return;
+  }
+  for (const b of TITLE_MENU_RECTS.modes) {
+    if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
+      titleCursor = 0;
+      setMode(b.m);
+      return;
+    }
+  }
+  for (const sb of TITLE_MENU_RECTS.skins) {
+    if (mx >= sb.x && mx <= sb.x + sb.w && my >= sb.y && my <= sb.y + sb.h) {
+      titleCursor = 1;
+      if (sb.s === "s" && !isSecretSkinUnlocked()) {
+        sound(220, 0.08);
+        return;
+      }
+      selectedSkin = sb.s;
+      sound(660, 0.05);
+      return;
+    }
+  }
+  for (const it of TITLE_MENU_RECTS.items) {
+    if (mx >= it.x && mx <= it.x + it.w && my >= it.y && my <= it.y + it.h) {
+      titleCursor = it.idx;
+      if (it.idx === 2) start();
+      else if (it.idx === 3) openRankModal(gameMode);
+      else if (it.idx === 4) { titleView = "root"; sound(440, 0.05); }
+      return;
+    }
+  }
+});
+function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
+
+function update(dt) {
+  if (st.flash > 0) st.flash -= dt;
+  if (st.fxFlash > 0) st.fxFlash -= dt;
+  if (st.nearGoalT > 0) st.nearGoalT = Math.max(0, st.nearGoalT - dt);
+  if (st.mode === "jiketsu_cutin") {
+    st.jiketsuT += dt;
+    if (st.jiketsuFromMine) {
+      if (st.jiketsuT >= 1.35) {
+        playExplosion();
+        setTimeout(playExplosion, 100);
+        setTimeout(playExplosion, 220);
+        st.fxFlash = 0.85;
+        const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f", "#ff4400", "#ffffff"];
+        const bigParts = Array.from({ length: 150 }, () => {
+          const a = -Math.PI / 2 + (Math.random() - 0.5) * 3.2, v = 220 + Math.random() * 680;
+          return {
+            x: st.x + (Math.random() - 0.5) * 36, y: st.y + (Math.random() - 0.5) * 54,
+            vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+            r: Math.random() * 6, vr: (Math.random() - 0.5) * 24,
+            s: 5 + Math.random() * 9, c: C[(Math.random() * C.length) | 0],
+            gy: st.y + 18 + (Math.random() - 0.5) * 28, rest: false
+          };
+        });
+        const bigSmoke = Array.from({ length: 34 }, () => ({
+          x: st.x + (Math.random() - 0.5) * 140,
+          y: st.y - 10 + (Math.random() - 0.5) * 90,
+          vx: (Math.random() - 0.5) * 95,
+          vy: -35 - Math.random() * 80,
+          r: 42 + Math.random() * 68
+        }));
+        if (st.jiketsuWillRevive) {
+          unlockAch("desperate_revive");
+          st.revived = true;
+          st.mode = "reviving";
+          st.reviveT = 0;
+          st.msg = "";
+          st.bullets = [];
+          st.detect = 0;
+          for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
+          for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
+          st.anim = { type: "big_smoke_revive", t: 0, parts: bigParts, smoke: bigSmoke };
+        } else {
+          st.mode = "dying";
+          st.msg = "名誉ある戦死を選んだ";
+          st.anim = { type: "mine", t: 0, dir: st.lastHit || 1, solo: true, big: true, parts: bigParts, smoke: bigSmoke };
+        }
+      }
+      return;
+    }
+    if (st.jiketsuT >= 1.9) {
+      playExplosion();
+      const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f"];
+      if (st.jiketsuWillRevive) {
+        unlockAch("desperate_revive");
+        st.revived = true;
+        st.mode = "reviving";
+        st.reviveT = 0;
+        st.msg = "";
+        st.bullets = [];
+        st.detect = 0;
+        for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
+        for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
+        st.anim = {
+          type: "revive_mine",
+          t: 0,
+          parts: Array.from({ length: 56 }, () => {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.8, v = 140 + Math.random() * 380;
+            const tx = st.x + (Math.random() - 0.5) * 18;
+            const ty = st.y + (Math.random() - 0.5) * 32;
+            return {
+              x: tx, y: ty, tx, ty, sx: tx, sy: ty,
+              vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+              r: Math.random() * 6, vr: (Math.random() - 0.5) * 16,
+              s: 3 + Math.random() * 5, c: C[(Math.random() * C.length) | 0],
+              gy: st.y + 18 + (Math.random() - 0.5) * 20, rest: false
+            };
+          })
+        };
+      } else {
+        st.mode = "dying";
+        st.msg = "名誉ある戦死を選んだ";
+        st.anim = {
+          type: "mine",
+          t: 0,
+          dir: st.lastHit || 1,
+          solo: true,
+          parts: Array.from({ length: 56 }, () => {
+            const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.8, v = 140 + Math.random() * 380;
+            return {
+              x: st.x + (Math.random() - .5) * 14, y: st.y + (Math.random() - .5) * 30,
+              vx: Math.cos(a) * v, vy: Math.sin(a) * v,
+              r: Math.random() * 6, vr: (Math.random() - .5) * 16,
+              s: 3 + Math.random() * 5, c: C[(Math.random() * C.length) | 0],
+              gy: st.y + 18 + (Math.random() - .5) * 20, rest: false
+            };
+          })
+        };
+      }
+    }
+    return;
+  }
+  if (st.mode === "reviving") {
+    st.reviveT += dt;
+    const t = st.reviveT;
+    const A = st.anim;
+    if (A && A.type === "big_smoke_revive") {
+      A.t = t;
+      for (const p of A.parts) {
+        if (p.rest) continue;
+        p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+        if (p.y > p.gy && p.vy > 0) {
+          p.y = p.gy; p.vy *= -0.35; p.vx *= 0.6; p.vr *= 0.5;
+          if (Math.abs(p.vy) < 40) { p.rest = true; p.vr = 0; }
+        }
+      }
+      for (const s of A.smoke) {
+        s.x += s.vx * dt;
+        s.y += s.vy * dt;
+        s.r += 18 * dt;
+      }
+      if (!A.sfxPlayed && t >= 1.45) {
+        A.sfxPlayed = true;
+        sound(520, 0.2); setTimeout(() => sound(780, 0.35), 180);
+      }
+      if (t >= 2.8) {
+        st.mode = "play";
+        st.anim = null;
+        st.shieldT = 3.0;
+        st.miss = 0;
+        st.msg = "奇跡の復活！(防弾3秒)";
+        resumeBgmAfterRevive();
+      }
+      return;
+    }
+    if (A) {
+      A.t = t;
+      if (t < 1.2) {
+        // 爆散フェーズ
+        for (const p of A.parts) {
+          if (p.rest) continue;
+          p.vy += 700 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+          p.r += p.vr * dt;
+          if (p.y > p.gy && p.vy > 0) {
+            p.y = p.gy;
+            p.vy *= -0.35;
+            p.vx *= 0.6;
+            p.vr *= 0.5;
+            if (Math.abs(p.vy) < 40) { p.rest = true; p.vr = 0; }
+          }
+        }
+      } else if (t < 2.2) {
+        // 集合フェーズ（イージングで元の身体の位置に集まる）
+        if (!A.gatherStarted) {
+          A.gatherStarted = true;
+          for (const p of A.parts) { p.sx = p.x; p.sy = p.y; p.sr = p.r; }
+          sound(440, 0.2);
+          setTimeout(() => sound(659, 0.25), 220);
+          setTimeout(() => sound(880, 0.35), 450);
+        }
+        const k = Math.min(1, (t - 1.2) / 1.0);
+        const e = k * k * (3 - 2 * k);
+        for (const p of A.parts) {
+          p.x = p.sx + (p.tx - p.sx) * e;
+          p.y = p.sy + (p.ty - p.sy) * e;
+          p.r = p.sr * (1 - e);
+        }
+      }
+    }
+    if (t >= 2.8) {
+      st.mode = "play";
+      st.anim = null;
+      st.shieldT = 3.0;
+      st.miss = 0;
+      st.msg = "奇跡の復活！(防弾3秒)";
+      resumeBgmAfterRevive();
+    }
+    return;
+  }
+  if (st.mode === "dying") {
+    const A = st.anim; A.t += dt;
+    if (A.type === "caught" && !A.solo) { const o = st.soldiers[0], k = Math.min(1, dt * 10); o.x += (st.x + (o.x < st.x ? -16 : 16) - o.x) * k; o.y += (st.y - o.y) * k; }
+    if (A.parts) for (const p of A.parts) {
+      if (p.rest) continue;
+      p.vy += 700 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.r += p.vr * dt;
+      if (p.y > p.gy && p.vy > 0) { p.y = p.gy; p.vy *= -0.35; p.vx *= 0.6; p.vr *= 0.5; if (Math.abs(p.vy) < 40) { p.rest = true; p.vr = 0; } }
+    }
+    if (st.msg === "自爆！" && A.t > 1.0) {
+      goTitle();
+      return;
+    }
+    if (A.t > (A.type === "mine" ? 2.4 : 1.9)) {
+      st.mode = "end";
+      st.endT = 0;
+      st.endSfx = 0;
+      endCursor = 0;
+    }
+  }
+  if (st.mode === "end") {
+    st.endT = (st.endT || 0) + dt;
+    if (!st.endSfx && st.endT >= 0.02) { st.endSfx = 1; sound(110, 0.16); }
+    if (st.endSfx === 1 && st.endT >= 0.38) { st.endSfx = 2; sound(95, 0.2); }
+  }
+  if (st.mode === "ready") { st.cd -= dt; if (st.cd <= 0) { st.mode = "play"; st.msg = ""; } }
+  if (st.mode === "play") {
+    st.elapsed += dt;
+    if (st.speedT > 0) st.speedT = Math.max(0, st.speedT - dt);
+    if (st.shieldT > 0) st.shieldT = Math.max(0, st.shieldT - dt);
+    if (st.stunT > 0) st.stunT = Math.max(0, st.stunT - dt);
+
+    const sp = SPEED * (st.speedT > 0 ? 1.6 : 1);
+    let dx = dir.r - dir.l, dy = dir.d - dir.u;
+    const len = Math.hypot(dx, dy) || 1;
+    dx = dx / len * sp * dt; dy = dy / len * sp * dt;
+    if (dx || dy) { st.walk += dt * (st.speedT > 0 ? 22 : 14); if (dx) st.face = dx > 0 ? 1 : -1; }
+    st.x = Math.max(F.x0, Math.min(F.x1, st.x + dx));
+    st.y = Math.max(F.y0, Math.min(F.y1, st.y + dy));
+
+    if (gameMode !== "noitem") {
+      st.itemTimer -= dt;
+      if (st.itemTimer <= 0) { spawnItem(); st.itemTimer = 6.5 + Math.random() * 4; }
+      for (let i = st.items.length - 1; i >= 0; i--) {
+        const it = st.items[i];
+        it.life -= dt;
+        if (it.life <= 0) { st.items.splice(i, 1); continue; }
+        if (Math.hypot(st.x - it.x, st.y - it.y) < 28) {
+          st.item = it.type;
+          st.msg = ITEM_DEF[it.type].icon + " " + ITEM_DEF[it.type].name + " を拾った！(Spaceで使用)";
+          sound(1040, 0.08); setTimeout(() => sound(1320, 0.1), 65);
+          st.items.splice(i, 1);
+        }
+      }
+    }
+
+    st.t += dt; moveSoldiers(dt); if (st.mode !== "play") return;
+    const iv = interval(st.level);
+    if (Math.abs(st.x - LX[st.target]) < ZONE || st.t >= iv) {
+      st.t = 0; beat();
+      if (st.mode === "play" && gameMode !== "endless" && st.laps >= GOAL) win();
+    }
+  }
+}
+
+function drawChar(x, y, o) {
+  const s = Math.sin(o.walk || 0), mv = o.moving ? 1 : 0, f = o.face || 1;
+  g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 13, 4, 0, 0, 7); g.fill();
+  const lo = mv ? Math.max(0, s) * 5 : 0, ro = mv ? Math.max(0, -s) * 5 : 0, sx = mv ? s * 3 : 0, as = mv ? s * 6 : 0;
+  g.fillStyle = o.pants; g.fillRect(x - 7 + sx, y - 15 - lo, 6, 11); g.fillRect(x + 1 - sx, y - 15 - ro, 6, 11);
+  g.fillStyle = o.boots; g.fillRect(x - 8 + sx, y - 5 - lo, 7, 5); g.fillRect(x + 1 - sx, y - 5 - ro, 7, 5);
+  g.fillStyle = o.dark; g.fillRect(x - 13, y - 30 + as, 5, 12); g.fillRect(x + 8, y - 30 - as, 5, 12);
+  g.fillStyle = o.skin; g.fillRect(x - 13, y - 19 + as, 5, 4); g.fillRect(x + 8, y - 19 - as, 5, 4);
+  g.fillStyle = o.body; g.fillRect(x - 8, y - 32, 16, 18);
+  g.fillStyle = o.dark; g.fillRect(x + 4, y - 32, 4, 18); g.fillRect(x - 8, y - 17, 16, 3);
+  if (o.stripe) { g.fillStyle = o.stripe; g.fillRect(x - 8, y - 26, 12, 3); }
+  g.fillStyle = o.skin; g.fillRect(x - 7, y - 44, 14, 13);
+  g.fillStyle = "#222"; g.fillRect(x - 4 + f, y - 39, 2, 3); g.fillRect(x + 2 + f, y - 39, 2, 3);
+  g.fillStyle = o.hat; g.fillRect(x - 8, y - 48, 16, 7);
+  g.fillStyle = o.hatDark; g.fillRect(x - 8, y - 42, 16, 2);
+  if (o.peak) g.fillRect(x - 8 + (f > 0 ? 4 : -4), y - 43, 16, 3);
+  if (o.skinType === "girl") {
+    g.fillStyle = "#5a321e";
+    g.fillRect(x - 13, y - 45, 5, 11);
+    g.fillRect(x + 8, y - 45, 5, 11);
+    g.fillStyle = "#ff5e99";
+    g.fillRect(x - 12, y - 46, 4, 3);
+    g.fillRect(x + 8, y - 46, 4, 3);
+  } else if (o.skinType === "leader") {
+    g.fillStyle = "#181818";
+    g.fillRect(x - 10, y - 50, 20, 7);
+    g.fillRect(x - 7, y - 45, 14, 2);
+    g.fillStyle = "#e02020";
+    g.fillRect(x - 5, y - 28, 3, 3);
+  } else if (o.skinType === "announcer") {
+    // ボリュームのある黒髪アップスタイル（熟年女性アナウンサー風）
+    g.fillStyle = "#1f1814";
+    g.fillRect(x - 10, y - 51, 20, 9);
+    g.fillRect(x - 6, y - 56, 12, 6);
+    g.fillRect(x - 11, y - 45, 4, 8);
+    g.fillRect(x + 7, y - 45, 4, 8);
+    // 浴衣の白い襟元（合わせ）
+    g.fillStyle = "#ffffff";
+    g.fillRect(x - 5, y - 32, 10, 3);
+    g.fillRect(x - 2, y - 29, 4, 4);
+    // 黒帯
+    g.fillStyle = "#141414";
+    g.fillRect(x - 8, y - 22, 16, 6);
+    g.fillStyle = "#2b2b2b";
+    g.fillRect(x - 8, y - 20, 16, 1);
+  }
+}
+function drawPlayer(o) {
+  const A = st.anim;
+  const blink = Math.floor(performance.now() / 80) % 2 === 0;
+  // 加速エフェクト（残り1秒未満で点滅）
+  if (st.mode === "play" && st.speedT > 0 && (st.speedT > 1 || blink)) {
+    g.strokeStyle = "rgba(62,200,255,.55)"; g.lineWidth = 3;
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(st.x - st.face * (14 + i * 8), st.y - 10 + i * 10);
+      g.lineTo(st.x - st.face * (28 + i * 10), st.y - 10 + i * 10);
+      g.stroke();
+    }
+  }
+  const drawP = (x, y, opt) => {
+    const img = playerSkin === "s" ? altImgS : (playerSkin === "o" ? altImgO : null);
+    if (img && img.complete && img.naturalWidth > 0) {
+      const h = playerSkin === "s" ? 96 : 58, w = h * (img.naturalWidth / img.naturalHeight);
+      const bob = opt.moving ? Math.abs(Math.sin(opt.walk || 0)) * 4 : 0;
+      g.fillStyle = "rgba(0,0,0,.28)";
+      g.beginPath(); g.ellipse(x, y + 1, 14, 4, 0, 0, 7); g.fill();
+      g.save();
+      g.translate(x, y - bob);
+      if (opt.face < 0) g.scale(-1, 1);
+      g.drawImage(img, -w / 2, -h, w, h);
+      g.restore();
+    } else {
+      let styled = opt;
+      if (playerSkin === "girl") {
+        styled = Object.assign({}, opt, {
+          skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214", stripe: "#fff"
+        });
+      } else if (playerSkin === "leader") {
+        styled = Object.assign({}, opt, {
+          skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null
+        });
+      } else if (playerSkin === "announcer") {
+        styled = Object.assign({}, opt, {
+          skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null
+        });
+      }
+      drawChar(x, y, styled);
+    }
+  };
+  if (st.mode === "reviving" && A && A.type === "big_smoke_revive") {
+    const t = A.t, x = st.x, y = st.y + 18;
+    // 爆風・煙が少し晴れ始める1.0秒以降は背後に大江裕が堂々と立っている
+    if (t >= 1.0) drawP(x, y, o);
+    // 巨大爆発の閃光・衝撃波
+    if (t < 1.15) {
+      const r = 80 + t * 460, a = 1 - t / 1.15, gr = g.createRadialGradient(x, y - 20, 12, x, y - 20, r);
+      gr.addColorStop(0, "rgba(255,255,245," + a + ")");
+      gr.addColorStop(0.3, "rgba(255,170,30," + (a * 0.96) + ")");
+      gr.addColorStop(0.65, "rgba(255,60,0," + (a * 0.7) + ")");
+      gr.addColorStop(1, "rgba(180,0,0,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(x, y - 20, r, 0, 7); g.fill();
+      g.strokeStyle = "rgba(255,255,255," + (a * 0.9) + ")"; g.lineWidth = 10;
+      g.beginPath(); g.arc(x, y - 10, t * 1100, 0, 7); g.stroke();
+    }
+    // 破片
+    for (const p of A.parts) {
+      g.save(); g.translate(p.x, p.y); g.rotate(p.r);
+      g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);
+      g.restore();
+    }
+    // 大量の黒煙〜白煙が晴れていく演出
+    const smokeAlpha = t < 0.9 ? 0.92 : Math.max(0, 0.92 * (1 - (t - 0.9) / 1.65));
+    if (smokeAlpha > 0.01) {
+      for (const s of A.smoke) {
+        g.fillStyle = "rgba(70,68,64," + smokeAlpha + ")";
+        g.beginPath(); g.arc(s.x, s.y, s.r, 0, 7); g.fill();
+      }
+    }
+  } else if (st.mode === "reviving" && A && A.type === "revive_mine") {
+    if (A.t < 0.05 || A.t >= 2.2) drawP(st.x, st.y + 18, o);
+    if (A.t < 2.2) {
+      const t = A.t, x = st.x, y = st.y + 18;
+      if (t < 0.7) {
+        const r = 24 + t * 150, a = 1 - t / 0.7, gr = g.createRadialGradient(x, y - 20, 4, x, y - 20, r);
+        gr.addColorStop(0, "rgba(255,255,220," + a + ")"); gr.addColorStop(.4, "rgba(255,170,30," + a * .9 + ")"); gr.addColorStop(1, "rgba(200,40,0,0)");
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y - 20, r, 0, 7); g.fill();
+        g.strokeStyle = "rgba(255,255,255," + a * .8 + ")"; g.lineWidth = 4; g.beginPath(); g.arc(x, y - 10, t * 520, 0, 7); g.stroke();
+      }
+      for (let i = 0; i < 6; i++) {
+        const k = t - 0.15 - i * 0.05; if (k <= 0 || k > 1.2) continue;
+        g.fillStyle = "rgba(60,60,60," + Math.max(0, .5 - k * .4) + ")"; g.beginPath(); g.arc(x + (i - 2.5) * 12, y - 20 - k * 70 - i * 6, 10 + k * 26, 0, 7); g.fill();
+      }
+      for (const p of A.parts) {
+        g.save(); g.translate(p.x, p.y); g.rotate(p.r);
+        g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s);
+        g.restore();
+      }
+    }
+  } else if (A && (st.mode === "dying" || st.mode === "end")) drawPlayerAnim(A, o, drawP);
+  else drawP(st.x, st.y + 18, o);
+  // 防弾バリア（残り1秒未満で点滅）
+  if (st.mode === "play" && st.shieldT > 0 && (st.shieldT > 1 || blink)) {
+    const pulse = 1 + Math.sin(performance.now() / 80) * 0.06;
+    g.strokeStyle = "#ffd84a"; g.lineWidth = 3;
+    g.fillStyle = "rgba(255,216,74,.18)";
+    g.beginPath(); g.arc(st.x, st.y - 8, 30 * pulse, 0, 7); g.fill(); g.stroke();
+  }
+}
+function drawItems() {
+  if (gameMode === "noitem") return;
+  const now = performance.now();
+  for (const it of (st.items || [])) {
+    if (it.life < 3 && Math.floor(now / 120) % 2) continue;
+    const def = ITEM_DEF[it.type];
+    const bob = Math.sin(now / 220 + it.x) * 4;
+    const x = it.x, y = it.y + bob;
+    g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, it.y + 18, 12, 4, 0, 0, 7); g.fill();
+    g.fillStyle = def.bg; g.strokeStyle = def.color; g.lineWidth = 3;
+    g.beginPath(); g.arc(x, y, 15, 0, 7); g.fill(); g.stroke();
+    g.font = "18px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(def.icon, x, y + 1);
+    g.textBaseline = "alphabetic";
+  }
+}
+function drawMine(A, o, drawFn = drawChar) {
+  const t = A.t, x = st.x, y = st.y + 18;
+  g.fillStyle = "rgba(25,18,10," + Math.min(.75, t * 4) + ")"; g.beginPath(); g.ellipse(x, y + 1, 24, 10, 0, 0, 7); g.fill();
+  if (t < 0.05) drawFn(x, y, o);
+  const bScale = A.big ? 1.85 : 1.0;
+  if (t < 0.7 * (A.big ? 1.25 : 1.0)) {
+    const dur = 0.7 * (A.big ? 1.25 : 1.0);
+    const r = (24 + t * 150) * bScale, a = 1 - t / dur, gr = g.createRadialGradient(x, y - 20, 4, x, y - 20, r);
+    gr.addColorStop(0, "rgba(255,255,220," + a + ")"); gr.addColorStop(.4, "rgba(255,170,30," + a * .9 + ")"); gr.addColorStop(1, "rgba(200,40,0,0)");
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y - 20, r, 0, 7); g.fill();
+    g.strokeStyle = "rgba(255,255,255," + a * .8 + ")"; g.lineWidth = 4; g.beginPath(); g.arc(x, y - 10, t * 520, 0, 7); g.stroke();
+  }
+  for (let i = 0; i < 6; i++) {
+    const k = t - 0.15 - i * 0.05; if (k <= 0) continue;
+    g.fillStyle = "rgba(60,60,60," + Math.max(0, .5 - k * .4) + ")"; g.beginPath(); g.arc(x + (i - 2.5) * 12, y - 20 - k * 70 - i * 6, 10 + k * 26, 0, 7); g.fill();
+  }
+  for (const p of A.parts) { g.save(); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s); g.restore(); }
+}
+function drawPlayerAnim(A, o, drawFn = drawChar) {
+  const t = A.t, x = st.x, y = st.y + 18; o.moving = false;
+  if (A.type === "mine") { drawMine(A, o, drawFn); return; }
+  g.save();
+  if (A.type === "shot") { g.translate(x, y); g.rotate(Math.min(t * 2.4, 1.45) * A.dir); drawFn(0, 0, o); }
+  else if (A.type === "caught") drawFn(x + Math.sin(t * 50) * Math.max(0, 3 - t * 3), y, o);
+  else { g.translate(x, y); g.scale(1 + Math.min(t, .5) * .2, 1 - Math.min(t, .5) * .5); drawFn(0, 0, o); }
+  g.restore();
+  if (A.type === "shot" && t < 0.4) {
+    g.strokeStyle = "#ff0"; g.lineWidth = 3;
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4, r0 = 6 + t * 30, r1 = r0 + 10;
+      g.beginPath(); g.moveTo(x + Math.cos(a) * r0, y - 22 + Math.sin(a) * r0); g.lineTo(x + Math.cos(a) * r1, y - 22 + Math.sin(a) * r1); g.stroke();
+    }
+  }
+  g.textAlign = "center"; g.font = "bold 28px monospace"; g.fillStyle = A.type === "shot" ? "#f33" : "#fc0";
+  g.fillText(A.type === "shot" ? "!" : A.type === "caught" ? "!?" : "…", x, y - 62 - Math.min(t, .6) * 20);
+}
+function drawFx() {
+  const A = st.mode === "dying" ? st.anim : null;
+  g.save();
+  if (A && (A.type === "shot" || A.type === "mine") && A.t < (A.type === "mine" ? 0.5 : 0.35)) { const q = A.type === "mine" ? 16 : 8; g.translate((Math.random() - .5) * q, (Math.random() - .5) * q); }
+  draw();
+  g.restore();
+  if (st.fxFlash > 0) {
+    g.fillStyle = "rgba(255,255,255," + Math.min(1, st.fxFlash / 0.45) + ")";
+    g.fillRect(0, 0, W, H);
+  }
+  // 脱北まであと少し！表示（プレイ領域の邪魔にならない上部中央）
+  if (st.mode === "play" && st.nearGoalT > 0) {
+    const a = Math.min(1, st.nearGoalT / 0.8);
+    g.save();
+    g.globalAlpha = a * 0.92;
+    g.textAlign = "center";
+    g.font = "bold 40px monospace";
+    g.lineWidth = 6;
+    g.strokeStyle = "rgba(0,0,0,0.75)";
+    g.strokeText("脱北まであと少し！", W / 2, 114);
+    g.fillStyle = "#ffe04a";
+    g.fillText("脱北まであと少し！", W / 2, 114);
+    g.restore();
+  }
+  // Pキー自決カットイン（および爆散前の身体の発光演出）
+  if (st.mode === "jiketsu_cutin") {
+    const t = st.jiketsuT;
+    if (!st.jiketsuFromMine && t >= 1.35) {
+      const gt = (t - 1.35) / 0.55;
+      const pulse = 0.75 + Math.sin(t * 45) * 0.25;
+      const r = 36 + gt * 58;
+      g.save();
+      const gr = g.createRadialGradient(st.x, st.y - 12, 4, st.x, st.y - 12, r);
+      gr.addColorStop(0, "rgba(255,255,255," + Math.min(1, 0.95 * pulse) + ")");
+      gr.addColorStop(0.45, "rgba(255,240,140," + (0.8 * pulse) + ")");
+      gr.addColorStop(1, "rgba(255,180,40,0)");
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(st.x, st.y - 12, r, 0, 7); g.fill();
+      g.fillStyle = "rgba(255,255,220," + Math.min(0.45, gt * 0.45) + ")";
+      g.fillRect(0, 0, W, H);
+      g.restore();
+      return;
+    }
+    const bandY = H / 2 - 58;
+    const bandH = 116;
+    g.save();
+    g.fillStyle = "rgba(0,0,0,0.65)";
+    g.fillRect(0, 0, W, H);
+    // 集中線・スピードライン付きの赤い帯
+    const slide = Math.min(1, t / 0.14);
+    const barW = W * slide;
+    g.fillStyle = "#b91c1c";
+    g.fillRect(0, bandY, barW, bandH);
+    g.fillStyle = "#ffe04a";
+    g.fillRect(0, bandY, barW, 5);
+    g.fillRect(0, bandY + bandH - 5, barW, 5);
+    g.strokeStyle = "rgba(255,255,255,0.22)";
+    g.lineWidth = 2;
+    for (let i = 0; i < 14; i++) {
+      const ly = bandY + 10 + i * 7.5;
+      const lx = ((performance.now() * 1.4 + i * 190) % (W + 200)) - 200;
+      g.beginPath(); g.moveTo(lx, ly); g.lineTo(lx + 110, ly); g.stroke();
+    }
+    if (st.jiketsuSugu) {
+      g.fillStyle = "#120000";
+      g.fillRect(0, 0, W, H);
+      g.fillStyle = "#cc0000";
+      g.font = "bold 36px serif";
+      g.textAlign = "left";
+      const line = "すぐにけせ".repeat(12);
+      for (let ry = 28; ry < H + 30; ry += 38) {
+        const jx = (Math.random() - 0.5) * 14;
+        const jy = (Math.random() - 0.5) * 6;
+        g.fillText(line, -20 + jx, ry + jy);
+      }
+      g.restore();
+      return;
+    }
+    // 大江裕（Oキー）・とりしゅー（Sキー）はカットイン時に画像を大きくスライド表示
+    const cutinImg = (playerSkin === "o") ? altImgO
+                   : (playerSkin === "s") ? getToriCutinImg(st.jiketsuToriIdx)
+                   : null;
+    const hasCutinImg = !!(cutinImg && cutinImg.complete && cutinImg.naturalWidth > 0);
+    if (hasCutinImg) {
+      const imgH = 380;
+      const imgW = imgH * (cutinImg.naturalWidth / cutinImg.naturalHeight);
+      const slideIn = Math.min(1, Math.max(0, (t - 0.04) / 0.16));
+      const easeOut = 1 - Math.pow(1 - slideIn, 3);
+      const imgX = -imgW + (imgW + 18) * easeOut;
+      const imgY = H - imgH;
+      g.save();
+      g.globalAlpha = slideIn;
+      g.drawImage(cutinImg, imgX, imgY, imgW, imgH);
+      g.restore();
+    }
+    // セリフ表示
+    const textAlpha = Math.min(1, Math.max(0, (t - 0.12) / 0.15));
+    g.globalAlpha = textAlpha;
+    g.textAlign = "center";
+    const textX = hasCutinImg ? (W / 2 + 125) : (W / 2);
+    const quote = st.jiketsuQuote || "「ただでは死なんぞ...!」";
+    g.font = quote.length > 16 ? "bold 36px serif" : "bold 46px serif";
+    g.lineWidth = 7;
+    g.strokeStyle = "#111";
+    g.strokeText(quote, textX, H / 2 + 16);
+    g.fillStyle = "#fff8dc";
+    g.fillText(quote, textX, H / 2 + 16);
+    g.restore();
+  }
+  // Oキーキャラクター自動復活：爆散→集合→天からの光の柱
+  if (st.mode === "reviving") {
+    const t = st.reviveT;
+    if (t >= 2.0) {
+      const lt = t - 2.0;
+      const beamAlpha = lt < 0.25 ? (lt / 0.25) * 0.8 : Math.max(0, (0.8 - lt) / 0.55) * 0.8;
+      const beamW = 70 + Math.sin(t * 14) * 12;
+      g.save();
+      const gr = g.createLinearGradient(st.x - beamW / 2, 0, st.x + beamW / 2, 0);
+      gr.addColorStop(0, "rgba(255,255,220,0)");
+      gr.addColorStop(0.25, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
+      gr.addColorStop(0.5, "rgba(255,255,255," + beamAlpha + ")");
+      gr.addColorStop(0.75, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
+      gr.addColorStop(1, "rgba(255,255,220,0)");
+      g.fillStyle = gr;
+      g.fillRect(st.x - beamW / 2, 0, beamW, st.y + 30);
+      g.fillStyle = "rgba(255,255,220," + (beamAlpha * 0.85) + ")";
+      g.beginPath();
+      g.ellipse(st.x, st.y + 18, beamW * 0.45, 14, 0, 0, 7);
+      g.fill();
+      g.textAlign = "center";
+      g.font = "bold 28px monospace";
+      g.strokeStyle = "rgba(0,0,0,0.7)";
+      g.lineWidth = 4;
+      g.strokeText("✨ 復活！ ✨", st.x, st.y - 68);
+      g.fillStyle = "#fff8a0";
+      g.fillText("✨ 復活！ ✨", st.x, st.y - 68);
+      g.restore();
+    }
+  }
+  if (!A) return;
+  if (A.type === "shot" || A.type === "mine") {
+    if (A.t < 0.12) { g.fillStyle = "rgba(255,255,255," + (1 - A.t / 0.12) + ")"; g.fillRect(0, 0, W, H); }
+    if (A.t > 1 && st.msg !== "自爆！") { g.fillStyle = "rgba(60,0,0," + Math.min(0.6, (A.t - 1) * 0.8) + ")"; g.fillRect(0, 0, W, H); }
+  } else if (A.t > 0.4) {
+    const r = Math.max(36, 520 - (A.t - 0.4) * 380);
+    const gr = g.createRadialGradient(st.x, st.y - 10, Math.max(0, r - 14), st.x, st.y - 10, r);
+    gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.88)");
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+}
+function draw() {
+  const stunBlinkOff = st.stunT > 0 && st.stunT <= 1 && Math.floor(performance.now() / 80) % 2 === 1;
+  g.fillStyle = "#8f8f88"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "rgba(0,0,0,.08)";
+  for (let i = 0; i < 520; i++) g.fillRect((i * 97) % W, (i * 53) % H, 3, 2);
+  g.fillStyle = "#2f6fb5"; g.fillRect(W / 2 - 120, 72, 240, 50);
+  g.fillStyle = "#1d4f86"; g.fillRect(W / 2 - 120, 72, 240, 8);
+  g.fillStyle = "#cfe3f7";
+  for (let i = 0; i < 6; i++) g.fillRect(W / 2 - 102 + i * 36, 90, 20, 12);
+  g.fillStyle = "#fff"; g.font = "bold 12px monospace"; g.textAlign = "center"; g.fillText("共同警備区域", W / 2, 114);
+  g.fillStyle = "#b9b9b3"; g.fillRect(W / 2 - 8, 126, 16, H - 144);
+  // 時間内に辿り着く目安のライン（得点は加算されない）
+  const meDraw = OL.players.find(p => p.id === OL.myId);
+  [0, 1].forEach(i => {
+    const on = meDraw && meDraw.alive && meDraw.target === i;
+    g.fillStyle = on ? "rgba(255,230,0,.38)" : "rgba(255,255,255,.12)";
+    g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
+    g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
+  });
+  g.fillStyle = "#777"; g.fillRect(W / 2 - 8, 126, 3, H - 144);
+  [0, 1].forEach(i => {
+    const on = st.mode === "play" && st.target === i;
+    g.fillStyle = on ? (st.flash > 0 ? "#fff" : "rgba(255,230,0,.45)") : "rgba(255,255,255,.12)";
+    g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
+    g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
+  });
+  for (const m of (st.mines || [])) {
+    if (m.grace > 0 && Math.floor(m.grace * 10) % 2) continue;
+    g.fillStyle = "#5a4a38"; g.beginPath(); g.ellipse(m.x, m.y + 18, 12, 6, 0, 0, 7); g.fill();
+    g.fillStyle = "#333"; g.beginPath(); g.ellipse(m.x, m.y + 16, 8, 4, 0, 0, 7); g.fill();
+    if (Math.hypot(st.x - m.x, st.y - m.y) < 110 && Math.floor(performance.now() / 150) % 2) { g.fillStyle = "#f22"; g.fillRect(m.x - 2, m.y + 13, 4, 4); }
+  }
+  for (const L of (st.lights || [])) {
+    if (L.state === "fly") {
+      const k = 1 - Math.max(0, L.t) / 1.4;
+      const blink = Math.floor(performance.now() / (L.t < 0.5 ? 60 : 120)) % 2 === 0;
+      // 着弾点の点滅マーカー（広範囲）
+      g.save();
+      g.fillStyle = blink ? "rgba(255, 40, 40, 0.36)" : "rgba(255, 180, 40, 0.16)";
+      g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.fill();
+      g.strokeStyle = blink ? "#ff3333" : "#ffaa22";
+      g.lineWidth = blink ? 3.5 : 2;
+      g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.stroke();
+      // 収縮するカウントダウンリング
+      const sr = Math.max(6, L.r * (1 - k));
+      g.strokeStyle = "#fff";
+      g.lineWidth = 2;
+      g.beginPath(); g.ellipse(L.tx, L.ty + 14, sr, sr * 0.55, 0, 0, 7); g.stroke();
+      // 中央ターゲット十字
+      g.strokeStyle = blink ? "#fff" : "#f33";
+      g.beginPath();
+      g.moveTo(L.tx - 12, L.ty + 14); g.lineTo(L.tx + 12, L.ty + 14);
+      g.moveTo(L.tx, L.ty + 2); g.lineTo(L.tx, L.ty + 26);
+      g.stroke();
+      g.restore();
+
+      // ミサイル本体（画面外から飛来）
+      const ang = Math.atan2(L.ty - L.sy, L.tx - L.sx);
+      g.save();
+      g.translate(L.x, L.y);
+      g.rotate(ang);
+      // 噴射炎
+      g.fillStyle = blink ? "#ffea4a" : "#ff7a1f";
+      g.beginPath(); g.moveTo(-22, 0); g.lineTo(-42 - Math.random() * 12, -5); g.lineTo(-42 - Math.random() * 12, 5); g.closePath(); g.fill();
+      // 胴体
+      g.fillStyle = "#d9d9d9";
+      g.fillRect(-20, -6, 30, 12);
+      // 赤い先端
+      g.fillStyle = "#e02020";
+      g.beginPath(); g.moveTo(10, -6); g.lineTo(24, 0); g.lineTo(10, 6); g.closePath(); g.fill();
+      // 翼
+      g.fillStyle = "#666";
+      g.beginPath(); g.moveTo(-18, -6); g.lineTo(-26, -13); g.lineTo(-10, -6); g.closePath(); g.fill();
+      g.beginPath(); g.moveTo(-18, 6); g.lineTo(-26, 13); g.lineTo(-10, 6); g.closePath(); g.fill();
+      g.restore();
+    } else if (L.state === "boom") {
+      const bt = 0.55 - Math.max(0, L.t);
+      const a = Math.max(0, L.t / 0.55);
+      const r = L.r * (0.65 + (bt / 0.55) * 0.65);
+      const gr = g.createRadialGradient(L.tx, L.ty, 8, L.tx, L.ty, r);
+      gr.addColorStop(0, "rgba(255,255,220," + a + ")");
+      gr.addColorStop(0.45, "rgba(255,130,20," + (a * 0.9) + ")");
+      gr.addColorStop(1, "rgba(200,30,0,0)");
+      g.fillStyle = gr;
+      g.beginPath(); g.arc(L.tx, L.ty, r, 0, 7); g.fill();
+      g.strokeStyle = "rgba(255,255,255," + (a * 0.8) + ")";
+      g.lineWidth = 4;
+      g.beginPath(); g.arc(L.tx, L.ty, r * 1.1, 0, 7); g.stroke();
+    }
+  }
+  drawItems();
+  drawPlayer({ walk: st.walk, moving: dir.l || dir.r || dir.u || dir.d, face: st.face,
+    body: "#e8553b", dark: "#b23a22", pants: "#3b4a5a", boots: "#f2f2f2", skin: "#f0c9a0", hat: "#2a2018", hatDark: "#1a140e", stripe: "#fff" });
+  if (st.mode === "play" && st.detect > 0.02) {
+    g.fillStyle = "#222"; g.fillRect(st.x - 20, st.y - 70, 40, 6);
+    g.fillStyle = st.detect > 0.45 ? "#f33" : "#fc0"; g.fillRect(st.x - 20, st.y - 70, 40 * Math.min(1, st.detect / 0.7), 6);
+  }
+  for (const o of (st.soldiers || [])) {
+    if (o.grace > 0 && Math.floor(o.grace * 10) % 2) continue;
+    if (stunBlinkOff) continue;
+    if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
+      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
+      const bob = (o.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 90)) * 4 : 0;
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(o.x, o.y + 19, 14, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(o.x, o.y + 18 - bob); if (st.x < o.x) g.scale(-1, 1);
+      g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
+    } else {
+      drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: st.x > o.x ? 1 : -1,
+        body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
+    }
+    if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", o.x, o.y - 34); }
+  }
+  for (const p of (st.patrols || [])) {
+    if (p.grace > 0 && Math.floor(p.grace * 10) % 2) continue;
+    if (stunBlinkOff) continue;
+    if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
+      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
+      const bob = (p.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 100)) * 4 : 0;
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(p.x, p.y + 18 - bob); if (p.vy < 0) g.scale(-1, 1);
+      g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
+    } else {
+      drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: p.vy > 0 ? 1 : -1,
+        body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+    }
+    if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", p.x, p.y - 34); }
+  }
+  for (const d of (st.dogs || [])) {
+    if (d.grace > 0 && Math.floor(d.grace * 10) % 2) continue;
+    if (stunBlinkOff) continue;
+    drawDog(d);
+  }
+  for (const h of (st.shooters || [])) {
+    if (stunBlinkOff) continue;
+    const px = st.x - h.x, py = (st.y - 12) - (h.y - 20), l = Math.hypot(px, py) || 1, ux = px / l, uy = py / l;
+    if (h.aim) {
+      g.strokeStyle = "rgba(255,40,40,.65)"; g.lineWidth = 1.5; g.setLineDash([6, 6]);
+      g.beginPath(); g.moveTo(h.x, h.y - 20); g.lineTo(h.aim.x, h.aim.y); g.stroke(); g.setLineDash([]);
+    }
+    drawChar(h.x, h.y + 14, { walk: 0, moving: false, face: px > 0 ? 1 : -1,
+      body: "#566676", dark: "#3a4654", pants: "#3a4654", boots: "#111", skin: "#f0c9a0", hat: "#3a4650", hatDark: "#26303a" });
+    g.lineCap = "butt"; g.strokeStyle = "#111"; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 24, h.y - 14 + uy * 24); g.stroke();
+    g.strokeStyle = "#7a5530"; g.lineWidth = 5; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 4, h.y - 14 + uy * 4); g.stroke();
+    g.fillStyle = "#f0c9a0"; g.fillRect(h.x + ux * 10 - 2, h.y - 14 + uy * 10 - 2, 5, 5);
+    if (h.flash > 0) { g.fillStyle = "#ff0"; g.beginPath(); g.arc(h.x + ux * 30, h.y - 14 + uy * 30, 7, 0, 7); g.fill(); }
+    if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", h.x, h.y - 36); }
+  }
+  for (const b of (st.bullets || [])) {
+    g.fillStyle = "#ff0"; g.strokeStyle = "#a00"; g.lineWidth = 1;
+    g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill(); g.stroke();
+  }
+
+  // HUD（ルートタイトル画面ではシングル専用の情報バーを表示しない）
+  const showSingleHud = !(st.mode === "title" && titleView === "root");
+  if (showSingleHud) {
+    g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56);
+    g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 18px monospace";
+    const lapTxt = gameMode === "endless" ? st.laps + "回" : st.laps + "/" + GOAL;
+    g.fillText("[" + MODE_LABEL[gameMode] + "] Lv." + st.level + "  回 " + lapTxt, 12, 24);
+    g.font = "14px monospace";
+    if (gameMode !== "endless") {
+      const bt = bestTime[gameMode] !== null ? "  最速 " + fmtTime(bestTime[gameMode]) : "";
+      g.fillText("最高 " + best[gameMode] + bt, 12, 46);
+    }
+
+    // 中央HUD: アイテム枠
+    g.fillStyle = "#222";
+    g.strokeStyle = gameMode === "noitem" ? "#555" : (st.item ? ITEM_DEF[st.item].color : "#666");
+    g.lineWidth = 2;
+    g.fillRect(W / 2 - 90, 8, 180, 40); g.strokeRect(W / 2 - 90, 8, 180, 40);
+    g.textAlign = "center"; g.font = "bold 15px monospace";
+    if (gameMode === "noitem") {
+      g.fillStyle = "#aaa";
+      g.fillText("ノーアイテム", W / 2, 33);
+    } else if (st.item) {
+      g.fillStyle = ITEM_DEF[st.item].color;
+      g.fillText(ITEM_DEF[st.item].icon + " " + ITEM_DEF[st.item].name + " [Space]", W / 2, 33);
+    } else {
+      g.fillStyle = "#888";
+      g.fillText("アイテムなし", W / 2, 33);
+    }
+
+    // 右HUD: タイム・失敗・制限
+    g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+    g.fillText("タイム " + fmtTime(st.elapsed) + "  失敗 " + st.miss + "/2", W - 12, 24);
+    g.font = "13px monospace";
+    g.fillText("制限 " + interval(st.level).toFixed(1) + "秒  狙撃兵 " + (st.shooters || []).length, W - 12, 46);
+
+    // 効果中タイマー
+    const fx = [];
+    if (st.speedT > 0) fx.push("⚡" + st.speedT.toFixed(1) + "s");
+    if (st.shieldT > 0) fx.push("🛡" + st.shieldT.toFixed(1) + "s");
+    if (st.stunT > 0) fx.push("💨" + st.stunT.toFixed(1) + "s");
+    if (fx.length) {
+      g.textAlign = "center"; g.fillStyle = "#ff0"; g.font = "bold 14px monospace";
+      g.fillText(fx.join("  "), W / 2, 76);
+    }
+
+    if (st.mode === "play") {
+      const r = st.t / interval(st.level);
+      g.fillStyle = "#333"; g.fillRect(0, 56, W, 8);
+      g.fillStyle = r > 0.8 ? "#f55" : "#4d4"; g.fillRect(0, 56, W * r, 8);
+    }
+    g.textAlign = "center"; g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.fillText(st.msg, W / 2, H - 4);
+  }
+  g.textAlign = "right"; g.font = "bold 13px monospace";
+  g.fillStyle = isMuted ? "#f66" : "#9fe6b8";
+  g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6);
+  g.fillStyle = "#fff"; g.font = "bold 56px monospace";
+  if (st.mode === "ready") g.fillText(Math.ceil(st.cd), W / 2, 175);
+  if (st.mode === "title") {
+    g.fillStyle = "rgba(16, 20, 28, 0.84)";
+    if (titleView === "root") {
+      g.fillRect(0, 0, W, H);
+    } else {
+      g.fillRect(0, 56, W, H - 56);
+    }
+    g.textAlign = "center";
+    g.fillStyle = "#fff";
+    g.font = "bold 38px monospace";
+    g.fillText("板門店 シャトルラン", W / 2, 114);
+    g.fillStyle = "#9aa8c7";
+    g.font = "bold 13px monospace";
+    g.textAlign = "right";
+    g.fillText("v2.4.36", W - 16, titleView === "root" ? 28 : 76);
+
+    if (titleView === "root") {
+      g.textAlign = "center";
+      g.fillStyle = "#cfd8e3";
+      g.font = "bold 15px monospace";
+      g.fillText("プレイするモードを選んでください", W / 2, 158);
+      for (const rb of ROOT_MENU_RECTS) {
+        const focused = rootCursor === rb.idx;
+        g.fillStyle = focused ? (rb.idx === 0 ? "#1f6f3b" : (rb.idx === 1 ? "#2b6cb0" : (rb.idx === 2 ? "#2f6b47" : "#4a5568"))) : "#1e2432";
+        g.strokeStyle = focused ? "#ffe04a" : "#556";
+        g.lineWidth = focused ? 4 : 2;
+        g.fillRect(rb.x, rb.y, rb.w, rb.h);
+        g.strokeRect(rb.x, rb.y, rb.w, rb.h);
+        g.fillStyle = focused ? "#fff" : "#ddd";
+        g.font = "bold 22px monospace";
+        g.fillText((focused ? "▶ " : "") + rb.label, rb.x + rb.w / 2, rb.y + 48);
+        g.fillStyle = focused ? "#ffe04a" : "#9aa8c7";
+        g.font = "12px monospace";
+        g.fillText(rb.sub, rb.x + rb.w / 2, rb.y + 78);
+      }
+      g.fillStyle = "#bbb";
+      g.font = "13px monospace";
+      g.fillText("W/A/S/D・矢印キー: 選択　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 18);
+      g.textAlign = "right"; g.font = "bold 13px monospace";
+      g.fillStyle = isMuted ? "#f66" : "#9fe6b8";
+      g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6);
+      return;
+    }
+    g.textAlign = "center";
+    g.fillStyle = "#ffd84a";
+    g.font = "13px monospace";
+    g.fillText(gameMode === "endless" ? "限界まで走り続けろ！" : (gameMode === "noitem" ? "アイテム無しで脱北を目指せ！" : "20回して国境を越えろ！"), W / 2, 134);
+    // モード選択行（titleCursor === 0）
+    g.fillStyle = titleCursor === 0 ? "#ffd84a" : "#aaa";
+    g.font = "bold 12px monospace";
+    g.fillText(titleCursor === 0 ? "▶ モード選択 (A/D で切替)" : "モード選択", W / 2, 152);
+    for (const b of TITLE_MENU_RECTS.modes) {
+      const active = gameMode === b.m;
+      const focused = titleCursor === 0 && active;
+      g.fillStyle = active ? "#e8553b" : "#252c3d";
+      g.strokeStyle = focused ? "#ffe04a" : (active ? "#ffd84a" : "#556");
+      g.lineWidth = focused ? 3 : 2;
+      g.fillRect(b.x, b.y, b.w, b.h);
+      g.strokeRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = active ? "#fff" : "#ccc";
+      g.font = "bold 13px monospace";
+      g.fillText(MODE_LABEL[b.m], b.x + b.w / 2, b.y + 19);
+    }
+
+    // キャラ選択行（titleCursor === 1）
+    const secretUnlocked = isSecretSkinUnlocked();
+    g.fillStyle = titleCursor === 1 ? "#ffd84a" : "#aaa";
+    g.font = "bold 12px monospace";
+    g.fillText(titleCursor === 1 ? "▶ キャラ選択 (A/D で切替)" : "キャラ選択", W / 2, 203);
+    for (const sb of TITLE_MENU_RECTS.skins) {
+      const locked = sb.s === "s" && !secretUnlocked;
+      const active = selectedSkin === sb.s && !locked;
+      const focused = titleCursor === 1 && active;
+      g.fillStyle = locked ? "#161922" : (active ? "#2b6cb0" : "#252c3d");
+      g.strokeStyle = locked ? "#444" : (focused ? "#ffe04a" : (active ? "#63b3ed" : "#556"));
+      g.lineWidth = focused ? 3 : 2;
+      g.fillRect(sb.x, sb.y, sb.w, sb.h);
+      g.strokeRect(sb.x, sb.y, sb.w, sb.h);
+      if (locked) {
+        // シルエット描画
+        g.fillStyle = "#0b0d12";
+        g.beginPath(); g.arc(sb.x + 22, sb.y + 10, 5, 0, 7); g.fill();
+        g.fillRect(sb.x + 15, sb.y + 15, 14, 10);
+        g.fillStyle = "#778";
+        g.font = "bold 12px monospace";
+        g.fillText("🔒 ？？？", sb.x + sb.w / 2 + 12, sb.y + 19);
+      } else {
+        g.fillStyle = active ? "#fff" : "#ccc";
+        g.font = "bold 13px monospace";
+        g.fillText(SKIN_LABEL[sb.s], sb.x + sb.w / 2, sb.y + 19);
+      }
+    }
+
+    // 縦メニュー項目（スタート / ランキング / 実績 / 全画面）
+    const visAch = getVisibleAchDefs();
+    const achCount = visAch.filter(a => !!achState.unlocked[a.id]).length;
+    for (const it of TITLE_MENU_RECTS.items) {
+      const focused = titleCursor === it.idx;
+      g.fillStyle = focused ? (it.idx === 2 ? "#1f6f3b" : "#3a455e") : "#1e2432";
+      g.strokeStyle = focused ? "#4eff8a" : "#556";
+      g.lineWidth = focused ? 3 : 1.5;
+      g.fillRect(it.x, it.y, it.w, it.h);
+      g.strokeRect(it.x, it.y, it.w, it.h);
+      g.fillStyle = focused ? "#fff" : "#ddd";
+      g.font = it.idx === 2 ? "bold 17px monospace" : "bold 14px monospace";
+      const lbl = it.label;
+      g.fillText((focused ? "▶ " : "") + lbl.replace(/^▶ /, ""), it.x + it.w / 2, it.y + (it.idx === 2 ? 23 : 19));
+    }
+
+    g.fillStyle = "#bbb";
+    g.font = "12px monospace";
+    g.fillText("W/S・A/D: 項目移動/切替　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 14);
+  }
+  if (st.mode === "end") {
+    const et = st.endT || 0;
+    const shakeAmt = (et < 0.14 || (et >= 0.36 && et < 0.50)) ? 6 : 0;
+    g.save();
+    if (shakeAmt > 0) g.translate((Math.random() - 0.5) * shakeAmt, (Math.random() - 0.5) * shakeAmt);
+    g.fillStyle = "rgba(50,0,0,.88)"; g.fillRect(0, 0, W, H);
+    const chars = st.msg === "名誉ある戦死を選んだ" ? ["自", "決"] : (st.msg.includes("大江裕") ? ["演", "歌"] : (playerSkin === "o" ? ["冤", "罪"] : ["粛", "清"]));
+    g.textAlign = "center"; g.fillStyle = "#d22"; g.font = "bold 72px serif";
+    // 1文字目（ドーン！）
+    const c1Scale = et < 0.12 ? 1.8 - (et / 0.12) * 0.8 : 1.0;
+    g.save();
+    g.translate(W / 2 - 48, 130);
+    g.scale(c1Scale, c1Scale);
+    g.fillText(chars[0], 0, 0);
+    g.restore();
+    // 2文字目（少し遅れてドーン！）
+    if (et >= 0.36) {
+      const t2 = et - 0.36;
+      const c2Scale = t2 < 0.12 ? 1.8 - (t2 / 0.12) * 0.8 : 1.0;
+      g.save();
+      g.translate(W / 2 + 48, 130);
+      g.scale(c2Scale, c2Scale);
+      g.fillText(chars[1], 0, 0);
+      g.restore();
+    }
+    // 0.85秒以降に詳細メッセージ・記録・ボタンを表示
+    if (et >= 0.85) {
+      const alpha = Math.min(1, (et - 0.85) / 0.3);
+      g.save();
+      g.globalAlpha = alpha;
+      g.fillStyle = "#fff"; g.font = "bold 20px monospace"; g.fillText(st.msg, W / 2, 168);
+      g.fillStyle = "#ccc"; g.font = "16px monospace";
+      if (gameMode === "endless") {
+        g.fillText("記録: " + st.laps + " 回 / タイム " + fmtTime(st.elapsed) + " (最高 " + best.endless + " 回)", W / 2, 202);
+        if (st.newRank > 0) {
+          g.fillStyle = "#ffd84a"; g.font = "bold 18px monospace";
+          g.fillText("🎉 ランキング " + st.newRank + " 位にランクイン！", W / 2, 232);
+        }
+      } else {
+        g.fillText("脱北まで あと " + (GOAL - st.laps) + " 回 (" + st.laps + " / " + GOAL + ") / タイム " + fmtTime(st.elapsed), W / 2, 202);
+        if (st.newRank > 0) {
+          g.fillStyle = "#ffd84a"; g.font = "bold 18px monospace";
+          g.fillText("📌 ランキング " + st.newRank + " 位に記録！(粛清枠)", W / 2, 232);
+        }
+      }
+      for (const b of END_MENU_RECTS) {
+        const focused = endCursor === b.idx;
+        g.fillStyle = focused ? "#e8553b" : "#252c3d";
+        g.strokeStyle = focused ? "#ffe04a" : "#778";
+        g.lineWidth = focused ? 3 : 1.5;
+        g.fillRect(b.x, b.y, b.w, b.h);
+        g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = focused ? "#fff" : "#ddd";
+        g.font = "bold 14px monospace";
+        g.fillText((focused ? "▶ " : "") + b.label.replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
+      }
+      g.fillStyle = "#bbb"; g.font = "12px monospace";
+      g.fillText("A/D・W/S: 選択　Space/Enter: 決定　クリックでも操作できます", W / 2, 356);
+      g.restore();
+    }
+    g.restore();
+  }
+  if (st.mode === "clear") {
+    g.fillStyle = "rgba(255,255,230,.94)"; g.fillRect(0, 0, W, H);
+    g.textAlign = "center"; g.fillStyle = "#157a2a"; g.font = "bold 60px monospace"; g.fillText("脱北成功！", W / 2, 126);
+    g.fillStyle = "#222"; g.font = "bold 20px monospace"; g.fillText("[" + MODE_LABEL[gameMode] + "] 境界を越え、自由を手にした", W / 2, 164);
+    g.fillStyle = "#157a2a"; g.font = "bold 26px monospace"; g.fillText("クリアタイム: " + fmtTime(st.elapsed), W / 2, 202);
+    if (st.newRank > 0) {
+      g.fillStyle = "#d97706"; g.font = "bold 18px monospace";
+      g.fillText("🏆 ランキング " + st.newRank + " 位にランクイン！", W / 2, 232);
+    }
+    if (st.justUnlockedSecret) {
+      g.fillStyle = "#b91c1c"; g.font = "bold 18px monospace";
+      g.fillText("✨ 隠しキャラクター「とりしゅー」を解放した！", W / 2, 256);
+    }
+    g.fillStyle = "#444"; g.font = "15px monospace";
+    const btTxt = bestTime[gameMode] !== null ? "最速記録: " + fmtTime(bestTime[gameMode]) : "";
+    g.fillText(st.laps + " 回で到達　" + btTxt, W / 2, st.justUnlockedSecret ? 278 : 260);
+    for (const b of END_MENU_RECTS) {
+      const focused = endCursor === b.idx;
+      g.fillStyle = focused ? "#157a2a" : "#252c3d";
+      g.strokeStyle = focused ? "#ffe04a" : "#778";
+      g.lineWidth = focused ? 3 : 1.5;
+      g.fillRect(b.x, b.y, b.w, b.h);
+      g.strokeRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = focused ? "#fff" : "#ddd";
+      g.font = "bold 14px monospace";
+      g.fillText((focused ? "▶ " : "") + b.label.replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
+    }
+    g.fillStyle = "#444"; g.font = "12px monospace";
+    g.fillText("A/D・W/S: 選択　Space/Enter: 決定　クリックでも操作できます", W / 2, 356);
+  }
+}
+let last = performance.now();
+function loop(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; update(dt); drawFx(); requestAnimationFrame(loop); }
+
+// =========================================================================
+// v2.0 オンライン対戦システム (PeerJS / 完全同期 / サバイバルモード)
+// =========================================================================
+const OL = {
+  active: false,          // オンラインモード中か（ロビー/プレイ/リザルト）
+  phase: "none",          // "none" | "lobby" | "mode_select" | "countdown" | "play" | "cutin" | "reviving" | "result" | "quit_notice"
+  modeSelectCursor: 0,    // 0:サバイバル, 1:スコアアタック, 2:もどる
+  isHost: false,
+  peer: null,
+  roomCode: "",
+  myId: "",
+  myName: "プレイヤー",
+  conns: new Map(),       // peerId -> DataConnection (host uses)
+  hostConn: null,         // guest -> host DataConnection
+  players: [],            // [{id, name, skin, x, y, face, walk, moving, alive, hasReviveOmen, reviveUsed, speedT, shieldT, stunT, flashBlindT, item, laps, miss, deathT, deathType, vote, ready}]
+  lobbyCursor: 0,         // 0〜3: 4枠の各スロット, 4: 対戦スタート/準備切替, 5: 部屋を退出
+  olMode: "survival",     // "survival" | "scoreattack"
+  cpuSlots: [null, null, null, null], // 各枠のCPU設定: null (空/人間) または "boy"|"girl"|"leader"|"announcer"|"s" 
+  resultCursor: 0,        // 0:もう一度対戦, 1:やめる
+  quitConfirmOpen: false,
+  quitConfirmCursor: 1,   // 0:はい, 1:いいえ
+  quitNoticeMsg: "",
+  cutin: null,            // {actorId, actorName, skin, t, quote, sugu, willRevive, fromMine}
+  globalInvT: 0,
+  elapsed: 0,
+  level: 1,
+  laps: 0,
+  lapTimer: 0,
+  winnerId: null,
+  cd: 0,
+  syncAccum: 0,
+  itemTimer: 4.5,
+  omenTimer: 16.0,
+  // 共通フィールド状態（ホストが計算し全員に配信）
+  soldiers: [],
+  shooters: [],
+  bullets: [],
+  mines: [],
+  patrols: [],
+  dogs: [],
+  lights: [],
+  items: [],
+  fxFlash: 0,
+  msg: "",
+  freeze: false,
+  freezeT: 0,
+  resultCutinT: 0,
+  fanfarePlayed: false,
+  vsAchAwarded: false
+};
+function olAwardVsAch(playerId, achId) {
+  if (!playerId || !achId) return;
+  if (playerId === OL.myId) {
+    unlockAch(achId);
+  } else if (OL.isHost) {
+    const tgt = OL.players.find(pl => pl.id === playerId);
+    if (tgt && !tgt.isCpu) olBroadcast({ t: "vs_ach", playerId, achId });
+  }
+}
+function olCheckVsAchievements() {
+  if (!OL.active) return;
+  const me = OL.players.find(p => p.id === OL.myId);
+  if (!me) return;
+  if (OL.phase === "play" || OL.phase === "cutin" || OL.phase === "result") {
+    unlockAch("vs_first_play");
+    if (me.name === "金正恩") unlockAch("vs_black_phone");
+    if (me.hasReviveOmen) unlockAch("vs_omen_get");
+    if (me.reviveUsed && me.alive) unlockAch("vs_revive_ok");
+    if (OL.olMode === "scoreattack" && (me.laps || 0) >= 20) unlockAch("vs_score_10");
+  }
+  if (OL.phase === "result" && !OL.vsAchAwarded) {
+    OL.vsAchAwarded = true;
+    if (OL.winnerId && OL.winnerId === OL.myId) {
+      unlockAch("vs_first_win");
+      achState.vsWins = (achState.vsWins || 0) + 1;
+      achState.vsWinStreak = (achState.vsWinStreak || 0) + 1;
+      saveAch();
+      if (achState.vsWinStreak >= 3) unlockAch("vs_win_streak_3");
+      if (achState.vsWins >= 5) unlockAch("vs_win_5");
+      if (me.skin === "s") unlockAch("vs_torishu_win");
+      if (OL.olMode === "scoreattack") unlockAch("vs_score_win");
+      else unlockAch("vs_surv_win");
+    } else {
+      achState.vsWinStreak = 0;
+      saveAch();
+    }
+  }
+}
+
+function olGenCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "";
+  for (let i = 0; i < 6; i++) s += chars[(Math.random() * chars.length) | 0];
+  return s;
+}
+function olPeerIdFromCode(code) {
+  return "panmunjom-shuttle-v2-" + code.toUpperCase();
+}
+function olEffectiveSkin() {
+  if (keyO && keyY) return "s";
+  if (keyO) return "o";
+  return (selectedSkin === "s" && !isSecretSkinUnlocked()) ? "boy" : selectedSkin;
+}
+function openOnlineEntryModal() {
+  const el = document.getElementById("online-entry-modal");
+  const err = document.getElementById("ol-err");
+  const ni = document.getElementById("ol-name-input");
+  if (err) err.textContent = "";
+  if (ni && !ni.value) ni.value = "脱北者" + ((Math.random() * 90 + 10) | 0);
+  if (el) el.classList.add("open");
+}
+function closeOnlineEntryModal() {
+  const el = document.getElementById("online-entry-modal");
+  if (el) el.classList.remove("open");
+}
+function olDisconnect() {
+  try {
+    OL.conns.forEach(c => c.close());
+    OL.conns.clear();
+    if (OL.hostConn) { OL.hostConn.close(); OL.hostConn = null; }
+    if (OL.peer) { OL.peer.destroy(); OL.peer = null; }
+  } catch (e) {}
+  OL.active = false;
+  OL.phase = "none";
+  OL.players = [];
+  OL.cutin = null;
+  OL.quitConfirmOpen = false;
+}
+function olBroadcast(msg) {
+  if (!OL.isHost) return;
+  OL.conns.forEach(c => {
+    if (c && c.open) {
+      try { c.send(msg); } catch (e) {}
+    }
+  });
+}
+function olSendToHost(msg) {
+  if (OL.isHost) { olHandleHostMsg(OL.myId, msg); return; }
+  if (OL.hostConn && OL.hostConn.open) {
+    try { OL.hostConn.send(msg); } catch (e) {}
+  }
+}
+function olMakePlayerObj(id, name, skin, isCpu) {
+  return {
+    id, name: name || "脱北者", skin: skin || "boy", isCpu: !!isCpu,
+    x: LX[0] + (Math.random() - 0.5) * 20, y: (F.y0 + F.y1) / 2 + (Math.random() - 0.5) * 60,
+    face: 1, walk: 0, moving: false,
+    alive: true, hasReviveOmen: false, reviveUsed: false,
+    speedT: 0, shieldT: 0, stunT: 0, flashBlindT: 0, stunnedBy: null,
+    kbvx: 0, kbvy: 0,
+    item: null, laps: 0, scoreTimer: 0, miss: 0, deathT: 0, deathType: "", deathReason: "",
+    deathAnimT: 0, deathAnimActive: false, target: 1,
+    cpuDirX: 0, cpuDirY: 0, cpuHoldT: 0, cpuSeed: Math.random() * 100, cpuStyle: (Math.random() * 3) | 0,
+    vote: null, ready: false,
+    in: { l: 0, r: 0, u: 0, d: 0 }
+  };
+}
+function olCreateRoom() {
+  const errEl = document.getElementById("ol-err");
+  if (typeof Peer === "undefined") {
+    errEl.textContent = "PeerJSを読み込めませんでした。ネット接続を確認してください。";
+    return;
+  }
+  const name = (document.getElementById("ol-name-input").value || "").trim() || "ホスト";
+  const code = olGenCode();
+  OL.myName = name;
+  OL.roomCode = code;
+  OL.isHost = true;
+  errEl.textContent = "部屋を作成中...";
+  const peer = new Peer(olPeerIdFromCode(code));
+  OL.peer = peer;
+  peer.on("open", id => {
+    OL.myId = id;
+    OL.active = true;
+    OL.phase = "lobby";
+    OL.lobbyCursor = 0;
+    OL.players = [olMakePlayerObj(id, name, olEffectiveSkin())];
+    OL.players[0].ready = true;
+    closeOnlineEntryModal();
+    stopBgm();
+  });
+  peer.on("connection", conn => {
+    conn.on("open", () => {
+      OL.conns.set(conn.peer, conn);
+    });
+    conn.on("data", data => olHandleHostMsg(conn.peer, data));
+    conn.on("close", () => {
+      OL.conns.delete(conn.peer);
+      OL.players = OL.players.filter(p => p.id !== conn.peer);
+      olBroadcast({ t: "lobby", players: OL.players.map(p => ({ id: p.id, name: p.name, skin: p.skin, ready: p.ready, vote: p.vote })) });
+    });
+  });
+  peer.on("error", err => {
+    errEl.textContent = "エラー: " + (err && err.type ? err.type : err);
+  });
+}
+function olJoinRoom() {
+  const errEl = document.getElementById("ol-err");
+  if (typeof Peer === "undefined") {
+    errEl.textContent = "PeerJSを読み込めませんでした。ネット接続を確認してください。";
+    return;
+  }
+  const name = (document.getElementById("ol-name-input").value || "").trim() || "ゲスト";
+  const code = (document.getElementById("ol-code-input").value || "").trim().toUpperCase();
+  if (!code) { errEl.textContent = "部屋コードを入力してください。"; return; }
+  OL.myName = name;
+  OL.roomCode = code;
+  OL.isHost = false;
+  errEl.textContent = "接続中...";
+  const peer = new Peer();
+  OL.peer = peer;
+  peer.on("open", id => {
+    OL.myId = id;
+    const conn = peer.connect(olPeerIdFromCode(code), { reliable: true });
+    OL.hostConn = conn;
+    conn.on("open", () => {
+      OL.active = true;
+      OL.phase = "lobby";
+      OL.lobbyCursor = 0;
+      closeOnlineEntryModal();
+      stopBgm();
+      conn.send({ t: "join", name, skin: olEffectiveSkin() });
+    });
+    conn.on("data", data => olHandleGuestMsg(data));
+    conn.on("close", () => {
+      if (OL.active) {
+        OL.phase = "quit_notice";
+        OL.quitNoticeMsg = "ホストとの接続が切断されました。";
+      }
+    });
+  });
+  peer.on("error", err => {
+    errEl.textContent = "接続失敗: " + (err && err.type ? err.type : err);
+  });
+}
+function olHandleHostMsg(fromId, msg) {
+  if (!msg || !msg.t) return;
+  if (msg.t === "join") {
+    if (OL.players.some(p => p.id === fromId)) return;
+    const p = olMakePlayerObj(fromId, msg.name, msg.skin);
+    OL.players.push(p);
+    olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) });
+  } else if (msg.t === "skin") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p) { p.skin = msg.skin; olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) }); }
+  } else if (msg.t === "ready") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p) { p.ready = !!msg.v; olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) }); }
+  } else if (msg.t === "input") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p && msg.in) p.in = msg.in;
+  } else if (msg.t === "useItem") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p && p.alive && OL.phase === "play") olUseItem(p);
+  } else if (msg.t === "pressP") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p) olHandlePressP(p);
+  } else if (msg.t === "vote") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p) olHandleVote(p, msg.v);
+  }
+}
+function olPublicLobbyPlayer(p) {
+  return { id: p.id, name: p.name, skin: p.skin, ready: p.ready, vote: p.vote, isCpu: !!p.isCpu };
+}
+function olGetAvailableCpuSkins() {
+  return isSecretSkinUnlocked() ? SKIN_LIST.slice() : SKIN_LIST.filter(s => s !== "s");
+}
+function olCycleSlot(slotIdx, dir) {
+  const humans = OL.players.filter(p => !p.isCpu);
+  if (slotIdx < humans.length) {
+    const target = humans[slotIdx];
+    if (target && target.id === OL.myId) {
+      const skins = olGetAvailableCpuSkins();
+      const ci = skins.indexOf(target.skin);
+      const next = ci < 0 ? skins[0] : skins[(ci + dir + skins.length) % skins.length];
+      selectedSkin = next;
+      olSendToHost({ t: "skin", skin: next });
+      sound(660, 0.04);
+    }
+    return;
+  }
+  olCycleSlotCpu(slotIdx, dir);
+}
+function olCycleSlotCpu(slotIdx, dir) {
+  if (!OL.isHost) return;
+  // 人間プレイヤーが入っている枠は変更不可
+  const humans = OL.players.filter(p => !p.isCpu);
+  if (slotIdx < humans.length) return;
+  const skins = olGetAvailableCpuSkins();
+  const opts = [null].concat(skins); // [なし(waiting...), boy, girl, leader, announcer, ...]
+  const cur = OL.cpuSlots[slotIdx] || null;
+  const ci = Math.max(0, opts.indexOf(cur));
+  const next = opts[(ci + dir + opts.length) % opts.length];
+  OL.cpuSlots[slotIdx] = next;
+  olSyncCpuPlayers();
+  sound(660, 0.04);
+}
+function olSkinName(sk) {
+  return sk === "o" ? "大江裕" : (SKIN_LABEL[sk] || sk);
+}
+function olBuildCpuSlotNames(humansCount) {
+  const counts = {};
+  for (let i = humansCount; i < 4; i++) {
+    const sk = OL.cpuSlots[i];
+    if (sk) counts[sk] = (counts[sk] || 0) + 1;
+  }
+  const seen = {};
+  const names = [null, null, null, null];
+  for (let i = humansCount; i < 4; i++) {
+    const sk = OL.cpuSlots[i];
+    if (!sk) continue;
+    const base = olSkinName(sk);
+    if (counts[sk] > 1) {
+      seen[sk] = (seen[sk] || 0) + 1;
+      names[i] = base + seen[sk];
+    } else {
+      names[i] = base;
+    }
+  }
+  return names;
+}
+function olSyncCpuPlayers() {
+  if (!OL.isHost) return;
+  const humans = OL.players.filter(p => !p.isCpu);
+  const nextPlayers = humans.slice();
+  const cpuNames = olBuildCpuSlotNames(humans.length);
+  for (let i = 0; i < 4; i++) {
+    if (i < humans.length) {
+      OL.cpuSlots[i] = null; // 人間が入った枠はCPU解除
+      continue;
+    }
+    const sk = OL.cpuSlots[i];
+    if (sk) {
+      const cp = olMakePlayerObj("cpu-" + (i + 1), cpuNames[i] || olSkinName(sk), sk, true);
+      cp.ready = true;
+      cp.slotIdx = i;
+      nextPlayers.push(cp);
+    }
+  }
+  OL.players = nextPlayers;
+  olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+}
+function olHandleGuestMsg(msg) {
+  if (!msg || !msg.t) return;
+  if (msg.t === "lobby") {
+    OL.olMode = msg.mode || "survival";
+    if (Array.isArray(msg.cpuSlots)) OL.cpuSlots = msg.cpuSlots.slice(0, 4);
+    OL.players = msg.players.map(x => Object.assign(olMakePlayerObj(x.id, x.name, x.skin), x));
+    if (OL.phase !== "lobby" && OL.phase !== "quit_notice") {
+      OL.phase = "lobby";
+      OL.quitConfirmOpen = false;
+    }
+  } else if (msg.t === "mode_select") {
+    OL.phase = "mode_select";
+    OL.olMode = msg.mode || OL.olMode;
+    OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+  } else if (msg.t === "start") {
+    OL.phase = "countdown";
+    OL.cd = 3;
+    OL.elapsed = 0;
+    OL.winnerId = null;
+    OL.vsAchAwarded = false;
+    OL.quitConfirmOpen = false;
+    OL.cutin = null;
+    if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+    if (keyC) startBgmMp3(); else startBgmChip();
+  } else if (msg.t === "state") {
+    OL.phase = msg.phase;
+    OL.cd = msg.cd;
+    OL.elapsed = msg.elapsed;
+    OL.level = msg.level;
+    OL.globalInvT = msg.globalInvT;
+    OL.winnerId = msg.winnerId;
+    OL.msg = msg.msg || "";
+    OL.fxFlash = Math.max(OL.fxFlash, msg.fxFlash || 0);
+    OL.players = msg.players;
+    OL.soldiers = msg.soldiers || [];
+    OL.shooters = msg.shooters || [];
+    OL.bullets = msg.bullets || [];
+    OL.mines = msg.mines || [];
+    OL.patrols = msg.patrols || [];
+    OL.dogs = msg.dogs || [];
+    OL.lights = msg.lights || [];
+    OL.items = msg.items || [];
+    OL.cutin = msg.cutin || null;
+    olCheckVsAchievements();
+  } else if (msg.t === "sfx") {
+    if (msg.kind === "boom") playExplosion();
+    else if (msg.kind === "bounce") { sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45); }
+    else if (msg.kind === "tone") sound(msg.f || 660, msg.d || 0.1);
+  } else if (msg.t === "vs_ach") {
+    if (msg.playerId === OL.myId && msg.achId) unlockAch(msg.achId);
+  } else if (msg.t === "quit_notice") {
+    stopBgm();
+    OL.quitConfirmOpen = false;
+    OL.phase = "quit_notice";
+    OL.quitNoticeMsg = msg.msg || "他プレイヤーが脱北をやめたため、ロビーに戻ります";
+  }
+}
+function olStartMatch() {
+  if (!OL.isHost) return;
+  olSyncCpuPlayers();
+  OL.phase = "countdown";
+  OL.cd = 3;
+  OL.elapsed = 0;
+  OL.level = 1;
+  OL.winnerId = null;
+  OL.globalInvT = 0;
+  OL.cutin = null;
+  OL.freeze = false;
+  OL.freezeT = 0;
+  OL.resultCutinT = 0;
+  OL.fanfarePlayed = false;
+  OL.vsAchAwarded = false;
+  OL.itemTimer = 3.5;
+  OL.omenTimer = 14.0;
+  OL.msg = OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！最後まで生き残れ！";
+  OL.soldiers = [{ chaser: true, x: W * 0.5, y: F.y0, grace: 1.5 }];
+  OL.shooters = [
+    { x: W * 0.3, y: 128, t: 0, aim: null, flash: 0 },
+    { x: W * 0.7, y: H - 18, t: -0.8, aim: null, flash: 0 }
+  ];
+  OL.bullets = []; OL.mines = []; OL.patrols = []; OL.dogs = []; OL.lights = []; OL.items = [];
+  OL.players.forEach((p, idx) => {
+    p.alive = true;
+    p.hasReviveOmen = false;
+    p.reviveUsed = false;
+    p.speedT = 0; p.shieldT = 0; p.stunT = 0; p.flashBlindT = 0; p.stunnedBy = null; p.kbvx = 0; p.kbvy = 0;
+    p.item = null; p.laps = 0; p.scoreTimer = 0; p.miss = 0; p.deathT = 0; p.deathType = ""; p.deathReason = "";
+    p.deathAnimT = 0; p.deathAnimActive = false; p.target = 1;
+    p.cpuDirX = 1; p.cpuDirY = 0; p.cpuHoldT = 0;
+    p.cpuSeed = idx * 47.7 + Math.random() * 20;
+    p.cpuStyle = idx % 4; // 0:アイテムハンター 1:中央・ライン重視 2:回避・警戒重視 3:外周・遊撃型
+    p.cpuLaneY = F.y0 + 36 + ((idx * 0.27 + 0.14) % 0.78) * (F.y1 - F.y0 - 72);
+    p.cpuCenterShiftX = (idx - 1.5) * 155;
+    p.cpuOrbitRx = 140 + (idx % 3) * 95;
+    p.cpuOrbitRy = 50 + ((idx + 1) % 3) * 30;
+    p.cpuFreqX = 0.42 + (idx % 4) * 0.19;
+    p.cpuFreqY = 0.56 + ((idx + 2) % 4) * 0.18;
+    p.cpuItemRange = [640, 260, 380, 460][idx % 4];
+    p.vote = null;
+    if (OL.olMode === "survival") {
+      p.x = SURV_BOX.x0 + 90 + (idx % 2) * 260 + (idx >= 2 ? 420 : 0);
+      p.y = SURV_BOX.y0 + 55 + ((idx * 55) % (SURV_BOX.y1 - SURV_BOX.y0 - 90));
+    } else {
+      p.x = LX[0] + (idx % 2) * 26;
+      p.y = F.y0 + 50 + ((idx * 55) % (F.y1 - F.y0 - 80));
+    }
+    p.face = 1;
+  });
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (keyC) startBgmMp3(); else startBgmChip();
+  olBroadcast({ t: "start" });
+}
+function olKillPlayer(p, reason, type, force) {
+  if (!p.alive || (!force && OL.globalInvT > 0)) return;
+  if ((type || "caught") === "caught" && p.stunT > 0 && p.stunnedBy && p.stunnedBy !== p.id) {
+    olAwardVsAch(p.stunnedBy, "vs_otori");
+  }
+  p.alive = false;
+  p.deathT = OL.elapsed;
+  p.deathType = type || "caught";
+  p.deathReason = reason || "やられた！";
+  p.deathAnimActive = true;
+  p.deathAnimT = 0;
+  p.speedT = 0; p.shieldT = 0; p.stunT = 0; p.stunnedBy = null; p.scoreTimer = 0;
+  if (type === "mine" || type === "shot") {
+    playExplosion();
+    olBroadcast({ t: "sfx", kind: "boom" });
+  }
+  const verb = type === "mine" ? "爆死した！" : (type === "shot" ? "撃たれて倒れた！" : reason);
+  OL.msg = p.name + " が " + verb;
+  olCheckSurvivalEnd();
+}
+function playFanfare() {
+  if (!ac || isMuted) return;
+  const notes = [523.25, 659.25, 783.99, 1046.50];
+  notes.forEach((f, i) => {
+    setTimeout(() => sound(f, i === 3 ? 0.55 : 0.14), i * 130);
+  });
+}
+function olGetScoreWinnerId() {
+  const sorted = OL.players.slice().sort((a, b) => ((b.laps || 0) - (a.laps || 0)) || ((b.deathT || 0) - (a.deathT || 0)));
+  return sorted.length ? sorted[0].id : null;
+}
+function olCheckSurvivalEnd() {
+  if (OL.phase !== "play" && OL.phase !== "reviving") return;
+  const alive = OL.players.filter(p => p.alive);
+  const isScore = OL.olMode === "scoreattack";
+  const shouldEnd = isScore ? (alive.length === 0) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
+  if (shouldEnd) {
+    OL.freeze = true;
+    const dying = OL.players.some(p => !p.alive && p.deathAnimActive);
+    const canRevive = OL.players.some(p => !p.alive && p.hasReviveOmen && !p.reviveUsed);
+    if (dying || canRevive) return;
+    if (isScore) {
+      OL.winnerId = olGetScoreWinnerId();
+    } else {
+      OL.winnerId = (OL.players.length >= 2 && alive.length === 1) ? alive[0].id : null;
+    }
+    OL.phase = "result";
+    OL.resultCutinT = 0;
+    OL.fanfarePlayed = false;
+    OL.resultCursor = 0;
+    OL.quitConfirmOpen = false;
+    OL.players.forEach(p => p.vote = null);
+    stopBgm();
+    playFanfare();
+    OL.fanfarePlayed = true;
+  } else {
+    OL.freeze = false;
+    OL.freezeT = 0;
+  }
+}
+function olUseItem(p) {
+  if (!p.item) return;
+  const type = p.item;
+  p.item = null;
+  if (type === "speed") {
+    p.speedT = 4.0;
+    OL.msg = p.name + ": ⚡ 加速！";
+    olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.14 });
+  } else if (type === "shield") {
+    p.shieldT = 5.0;
+    OL.msg = p.name + ": 🛡 防弾！";
+    olBroadcast({ t: "sfx", kind: "tone", f: 660, d: 0.15 });
+  } else if (type === "flash") {
+    OL.fxFlash = 0.45;
+    OL.bullets = [];
+    for (const h of OL.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
+    for (const d of OL.dogs) { d.mode = "rest"; d.t = 0; }
+    // 他プレイヤーを1秒スタン＋白い目くらまし
+    for (const other of OL.players) {
+      if (other.id !== p.id && other.alive) {
+        other.stunT = Math.max(other.stunT, 1.0);
+        other.flashBlindT = Math.max(other.flashBlindT, 1.0);
+        other.stunnedBy = p.id;
+      }
+    }
+    OL.msg = p.name + ": 💨 閃光炸裂！(他プレイヤー1秒スタン)";
+    olBroadcast({ t: "sfx", kind: "tone", f: 1400, d: 0.2 });
+  }
+}
+function olHandlePressP(p) {
+  if (OL.phase === "play" && !OL.freeze) {
+    if (p.alive) {
+      // 生存中のPキー：自決
+      p.hasReviveOmen = p.hasReviveOmen; // もし持っていたら死亡後に使える
+      olKillPlayer(p, "自決した！", "mine");
+    } else if (p.hasReviveOmen && !p.reviveUsed) {
+      // 「復活の兆し」を消費して全プレイヤーカットインの復活チャンス発動
+      p.hasReviveOmen = false;
+      p.reviveUsed = true;
+      OL.phase = "cutin";
+      OL.cutin = {
+        actorId: p.id,
+        actorName: p.name,
+        skin: p.skin,
+        toriIdx: (p.skin === "s") ? pickToriCutinIdx() : 0,
+        t: 0,
+        quote: "「復活チャ～～～～ンス！！！」",
+        willRevive: Math.random() < 0.65
+      };
+      olBroadcast({ t: "sfx", kind: "tone", f: 220, d: 0.2 });
+    }
+  }
+}
+function olHandleVote(p, v) {
+  if (OL.phase !== "result") return;
+  if (v === "quit") {
+    // やめるを押した本人はそのままロビーへ、他プレイヤーには通知画面を表示
+    OL.players.forEach(x => { x.vote = null; x.ready = (x.id === OL.myId); });
+    OL.quitConfirmOpen = false;
+    stopBgm();
+    const noticeMsg = p.name + " が脱北をやめたため、ロビーに戻ります";
+    if (p.id === OL.myId) {
+      OL.phase = "lobby";
+      olBroadcast({ t: "quit_notice", msg: noticeMsg });
+    } else {
+      OL.phase = "quit_notice";
+      OL.quitNoticeMsg = noticeMsg;
+      OL.conns.forEach((c, cid) => {
+        if (c && c.open) {
+          if (cid === p.id) c.send({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+          else c.send({ t: "quit_notice", msg: noticeMsg });
+        }
+      });
+    }
+  } else if (v === "rematch") {
+    p.vote = "rematch";
+    const humans = OL.players.filter(x => !x.isCpu);
+    if (humans.length <= 1 || OL.players.every(x => x.isCpu || x.vote === "rematch")) {
+      olStartMatch();
+    }
+  }
+}
+function olUpdate(dt) {
+  if (!OL.active) return;
+  if (OL.fxFlash > 0) OL.fxFlash = Math.max(0, OL.fxFlash - dt);
+
+  // ゲスト側は自分の入力だけ送信してホストの状態を待つ
+  if (!OL.isHost) {
+    if (OL.phase === "play") {
+      OL.syncAccum += dt;
+      if (OL.syncAccum >= 0.04) {
+        OL.syncAccum = 0;
+        olSendToHost({ t: "input", in: { l: dir.l, r: dir.r, u: dir.u, d: dir.d } });
+      }
+    }
+    return;
+  }
+
+  // 以下ホスト計算
+  const me = OL.players.find(x => x.id === OL.myId);
+  if (me) me.in = { l: dir.l, r: dir.r, u: dir.u, d: dir.d };
+
+  if (OL.phase === "countdown") {
+    OL.cd -= dt;
+    if (OL.cd <= 0) {
+      OL.phase = "play";
+      OL.cd = 0;
+      OL.msg = OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！";
+    }
+  } else if (OL.phase === "cutin" && OL.cutin) {
+    OL.cutin.t += dt;
+    if (OL.cutin.t >= 2.2) {
+      const actor = OL.players.find(x => x.id === OL.cutin.actorId);
+      if (actor && OL.cutin.willRevive) {
+        actor.alive = true;
+        actor.scoreTimer = (OL.olMode === "scoreattack" && (actor.laps || 0) > 0) ? 10.0 : 0;
+        actor.deathType = "";
+        actor.deathAnimActive = false;
+        actor.deathAnimT = 0;
+        actor.reviveBeamT = 0.85;
+        actor.x = Math.max(180, Math.min(W - 180, actor.x));
+        actor.y = (F.y0 + F.y1) / 2;
+        OL.msg = "✨ " + actor.name + " が奇跡の復活！(全員2秒無敵)";
+        olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.3 });
+      } else if (actor) {
+        actor.deathType = "mine";
+        actor.deathAnimActive = true;
+        actor.deathAnimT = 0;
+        playExplosion();
+        OL.msg = actor.name + " は復活できなかった…";
+        olBroadcast({ t: "sfx", kind: "boom" });
+      }
+      OL.globalInvT = 2.0; // 復活時は全プレイヤーに2秒無敵
+      OL.cutin = null;
+      OL.phase = "play";
+      if (OL.players.filter(p => p.alive).length >= 2) OL.freeze = false;
+      olCheckSurvivalEnd();
+    }
+  } else if (OL.phase === "result") {
+    OL.resultCutinT += dt;
+    olCheckVsAchievements();
+  } else if (OL.phase === "play") {
+    olCheckVsAchievements();
+    if (OL.freeze) {
+      OL.freezeT += dt;
+      for (const p of OL.players) {
+        if (!p.alive && p.deathAnimActive) {
+          p.deathAnimT += dt;
+          if (p.deathAnimT >= 2.2) {
+            p.deathAnimActive = false;
+            olCheckSurvivalEnd();
+          }
+        }
+      }
+      if (OL.freezeT >= 2.6) {
+        const alive = OL.players.filter(p => p.alive);
+        const isScore = OL.olMode === "scoreattack";
+        if (isScore ? (alive.length === 0) : (alive.length <= 1)) {
+          OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
+          OL.phase = "result";
+          OL.resultCutinT = 0;
+          OL.fanfarePlayed = true;
+          OL.resultCursor = 0;
+          OL.quitConfirmOpen = false;
+          stopBgm();
+          playFanfare();
+        }
+      }
+      return;
+    }
+    OL.elapsed += dt;
+    if (OL.globalInvT > 0) OL.globalInvT = Math.max(0, OL.globalInvT - dt);
+
+    // 20秒ごとにレベルアップして敵増加 (Lv.2〜5の周期強化)
+    const newLv = Math.floor(OL.elapsed / 20) + 1;
+    if (newLv > OL.level) {
+      OL.level = newLv;
+      const cycle = ((OL.level - 2) % 4) + 2; // 2, 3, 4, 5
+      OL.msg = "レベル " + OL.level + "！ 敵が増援！";
+      if (cycle === 2 || OL.mines.length < 10) {
+        const mineAdd = OL.level === 2 ? 2 : 1;
+        for (let mi = 0; mi < mineAdd; mi++) {
+          let mx = 220 + Math.random() * (W - 440), my = F.y0 + 18 + Math.random() * (F.y1 - F.y0 - 36);
+          for (let tries = 0; tries < 20; tries++) {
+            const cx = 220 + Math.random() * (W - 440), cy = F.y0 + 18 + Math.random() * (F.y1 - F.y0 - 36);
+            if (OL.mines.every(m => Math.hypot(cx - m.x, cy - m.y) > 70)) { mx = cx; my = cy; break; }
+          }
+          OL.mines.push({ x: mx, y: my, grace: 1.2 });
+        }
+      }
+      if (cycle >= 3 && OL.shooters.length < 6) {
+        OL.shooters.push({ x: 220 + Math.random() * (W - 440), y: Math.random() < 0.5 ? 128 : H - 18, t: -1, aim: null, flash: 0 });
+      }
+      if (cycle === 5 && OL.soldiers.length < 2) {
+        OL.soldiers.push({ chaser: true, x: W * 0.5, y: Math.random() < 0.5 ? F.y0 : F.y1, grace: 1.5 });
+      }
+    }
+
+    // プレイヤー移動＆ステータス更新
+    for (const p of OL.players) {
+      if (!p.alive) {
+        if (p.deathAnimActive) {
+          p.deathAnimT += dt;
+          if (p.deathAnimT >= 2.2) {
+            p.deathAnimActive = false;
+            olCheckSurvivalEnd();
+          }
+        }
+        continue;
+      }
+      if (p.speedT > 0) p.speedT = Math.max(0, p.speedT - dt);
+      if (p.reviveBeamT > 0) p.reviveBeamT = Math.max(0, p.reviveBeamT - dt);
+      if (p.shieldT > 0) p.shieldT = Math.max(0, p.shieldT - dt);
+      if (p.stunT > 0) { p.stunT = Math.max(0, p.stunT - dt); if (p.stunT <= 0) p.stunnedBy = null; }
+      if (p.flashBlindT > 0) p.flashBlindT = Math.max(0, p.flashBlindT - dt);
+      // スコアアタック時：回数が増えてから10秒以内に次の線に触れないと強制爆死
+      if (OL.olMode === "scoreattack" && p.scoreTimer > 0) {
+        p.scoreTimer -= dt;
+        if (p.scoreTimer <= 0) {
+          p.scoreTimer = 0;
+          olKillPlayer(p, "時間切れで爆散した！", "mine", true);
+          continue;
+        }
+      }
+      if (p.stunT > 0) { p.moving = false; continue; }
+      // スコアアタック時のみ：目標ラインに到達したら反対側のラインへ切替＆回数+1
+      if (OL.olMode === "scoreattack" && Math.abs(p.x - LX[p.target || 0]) < ZONE) {
+        p.target = (p.target || 0) ^ 1;
+        p.laps = (p.laps || 0) + 1;
+        p.scoreTimer = 10.0;
+        sound(880, 0.12);
+        olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.12 });
+      }
+      const sp = SPEED * (p.speedT > 0 ? 1.6 : 1);
+      let dx = 0, dy = 0;
+      if (p.isCpu) {
+        const style = p.cpuStyle || 0;
+        const seed = p.cpuSeed || 0;
+        const bounds = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+        let ax = 0, ay = 0;
+
+        // 個別化されたアイテム探索（他のプレイヤーの方が明らかに近いアイテムは譲ることで固まりを防止）
+        let bestIt = null;
+        let bestD = OL.olMode === "survival" ? (p.cpuItemRange || 450) : (style === 0 ? 460 : (style === 3 ? 340 : 210));
+        for (const it of OL.items) {
+          if (it.type === "revive_omen" || !p.item) {
+            const d = Math.hypot(it.x - p.x, it.y - p.y);
+            let someoneMuchCloser = false;
+            if (style !== 0) {
+              for (const other of OL.players) {
+                if (other.id !== p.id && other.alive && Math.hypot(it.x - other.x, it.y - other.y) + 70 < d) {
+                  someoneMuchCloser = true; break;
+                }
+              }
+            }
+            if (!someoneMuchCloser && d < bestD) { bestD = d; bestIt = it; }
+          }
+        }
+
+        if (OL.olMode === "survival") {
+          // サバイバルモード：各CPUが固有の縄張り・軌道・警戒距離で動き、分散して生存を目指す
+          if (bestIt) {
+            const pull = style === 0 ? 1.35 : 0.95;
+            ax += (bestIt.x - p.x) * pull;
+            ay += (bestIt.y - p.y) * pull;
+          } else {
+            const baseCx = (bounds.x0 + bounds.x1) / 2 + (p.cpuCenterShiftX || 0);
+            const cx = Math.max(bounds.x0 + 80, Math.min(bounds.x1 - 80, baseCx + Math.cos(OL.elapsed * (p.cpuFreqX || 0.55) + seed) * (p.cpuOrbitRx || 200)));
+            const cy = Math.max(bounds.y0 + 36, Math.min(bounds.y1 - 36, (p.cpuLaneY || (bounds.y0 + bounds.y1) / 2) + Math.sin(OL.elapsed * (p.cpuFreqY || 0.72) + seed) * (p.cpuOrbitRy || 65)));
+            ax += (cx - p.x) * 0.55;
+            ay += (cy - p.y) * 0.55;
+          }
+          const evadeDist = [250, 220, 320, 275][style];
+          const evadeW = [2.4, 2.1, 3.4, 2.7][style];
+          for (const o of OL.soldiers) {
+            const dxo = p.x - o.x, dyo = p.y - o.y, d = Math.hypot(dxo, dyo) || 1;
+            if (d < evadeDist) {
+              // スタイルごとに接線方向の回り込みを加えて同じ方向に逃げない
+              const side = (style % 2 === 0 ? 1 : -1) * 0.42;
+              const rx = dxo / d, ry = dyo / d;
+              ax += (rx - ry * side) * (evadeDist - d) * evadeW;
+              ay += (ry + rx * side) * (evadeDist - d) * evadeW;
+            }
+          }
+          for (const m of OL.mines) {
+            const dxm = p.x - m.x, dym = p.y - m.y, d = Math.hypot(dxm, dym) || 1;
+            if (d < 115) { ax += (dxm / d) * (115 - d) * 3.5; ay += (dym / d) * (115 - d) * 3.5; }
+          }
+          for (const b of OL.bullets) {
+            const dxb = p.x - b.x, dyb = p.y - b.y, d = Math.hypot(dxb, dyb) || 1;
+            if (d < 155) { ax += (dxb / d) * (155 - d) * 3.2; ay += (dyb / d) * (155 - d) * 3.2; }
+          }
+          const pad = 42;
+          if (p.x < bounds.x0 + pad) ax += (bounds.x0 + pad - p.x) * 5.0;
+          if (p.x > bounds.x1 - pad) ax -= (p.x - (bounds.x1 - pad)) * 5.0;
+          if (p.y < bounds.y0 + pad) ay += (bounds.y0 + pad - p.y) * 5.0;
+          if (p.y > bounds.y1 - pad) ay -= (p.y - (bounds.y1 - pad)) * 5.0;
+        } else {
+          // スコアアタックモード：各CPUが別々の高さレーン・ペースでライン往復＋アイテム＋回避
+          let goalX = LX[p.target];
+          let goalY = (p.cpuLaneY || (F.y0 + F.y1) / 2) + Math.sin(OL.elapsed * (p.cpuFreqY || 0.9) + seed) * 48;
+          if (bestIt) { goalX = bestIt.x; goalY = bestIt.y; }
+          const pull = bestIt ? 0.9 : ([0.52, 0.78, 0.58, 0.65][style]);
+          ax = (goalX - p.x) * pull;
+          ay = (goalY - p.y) * pull;
+          const evadeW = [2.1, 1.8, 3.0, 2.4][style];
+          for (const o of OL.soldiers) {
+            const dxo = p.x - o.x, dyo = p.y - o.y, d = Math.hypot(dxo, dyo) || 1;
+            if (d < 245) {
+              const side = (style % 2 === 0 ? 1 : -1) * 0.35;
+              const rx = dxo / d, ry = dyo / d;
+              ax += (rx - ry * side) * (245 - d) * evadeW;
+              ay += (ry + rx * side) * (245 - d) * evadeW;
+            }
+          }
+          for (const m of OL.mines) {
+            const dxm = p.x - m.x, dym = p.y - m.y, d = Math.hypot(dxm, dym) || 1;
+            if (d < 105) { ax += (dxm / d) * (105 - d) * 3.1; ay += (dym / d) * (105 - d) * 3.1; }
+          }
+          for (const b of OL.bullets) {
+            const dxb = p.x - b.x, dyb = p.y - b.y, d = Math.hypot(dxb, dyb) || 1;
+            if (d < 125) { ax += (dxb / d) * 190; ay += (dyb / d) * 190; }
+          }
+          if (p.y < F.y0 + 30) ay += (F.y0 + 30 - p.y) * 2.4;
+          if (p.y > F.y1 - 30) ay -= (p.y - (F.y1 - 30)) * 2.4;
+        }
+        // 他のプレイヤー・CPUと固まらないように反発（分離ベクトル）を加算
+        for (const other of OL.players) {
+          if (other.id === p.id || !other.alive) continue;
+          const dxs = p.x - other.x, dys = p.y - other.y, ds = Math.hypot(dxs, dys) || 1;
+          const sepR = other.isCpu ? 155 : 115;
+          if (ds < sepR) {
+            const sw = other.isCpu ? 2.8 : 1.7;
+            ax += (dxs / ds) * (sepR - ds) * sw;
+            ay += (dys / ds) * (sepR - ds) * sw;
+          }
+        }
+        const al = Math.hypot(ax, ay) || 1;
+        const tx = ax / al, ty = ay / al;
+        const blend = Math.min(1, dt * 6.5);
+        p.cpuDirX = (p.cpuDirX || 0) * (1 - blend) + tx * blend;
+        p.cpuDirY = (p.cpuDirY || 0) * (1 - blend) + ty * blend;
+        const cl = Math.hypot(p.cpuDirX, p.cpuDirY) || 1;
+        dx = (p.cpuDirX / cl) * sp * dt;
+        dy = (p.cpuDirY / cl) * sp * dt;
+        if (p.item && Math.random() < 0.008) olUseItem(p);
+      } else {
+        const rx = p.in.r - p.in.l, ry = p.in.d - p.in.u;
+        const len = Math.hypot(rx, ry) || 1;
+        dx = rx / len * sp * dt; dy = ry / len * sp * dt;
+      }
+      p.moving = Math.hypot(dx, dy) > 0.05;
+      if (p.moving) { p.walk += dt * (p.speedT > 0 ? 22 : 14); if (Math.abs(dx) > 0.05) p.face = dx > 0 ? 1 : -1; }
+      // バネのようなノックバック速度を適用・減衰
+      if (Math.hypot(p.kbvx || 0, p.kbvy || 0) > 4) {
+        dx += p.kbvx * dt;
+        dy += p.kbvy * dt;
+        const damp = Math.exp(-7.5 * dt);
+        p.kbvx *= damp;
+        p.kbvy *= damp;
+      } else {
+        p.kbvx = 0;
+        p.kbvy = 0;
+      }
+      // サバイバルは白い四角（SURV_BOX）、スコアアタックは左右ライン内側（SCORE_BOX）に制限
+      const pb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      p.x = Math.max(pb.x0, Math.min(pb.x1, p.x + dx));
+      p.y = Math.max(pb.y0, Math.min(pb.y1, p.y + dy));
+    }
+
+    // 防弾中のプレイヤー接触：効果音＋大きく弾き飛ばす
+    for (let i = 0; i < OL.players.length; i++) {
+      for (let j = i + 1; j < OL.players.length; j++) {
+        const a = OL.players[i], b = OL.players[j];
+        if (!a.alive || !b.alive) continue;
+        const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+        if (d > 0 && d < 34) {
+          const nx = dx / d, ny = dy / d;
+          let bounced = false;
+          if (a.shieldT > 0) {
+            b.kbvx = nx * 560;
+            b.kbvy = ny * 460;
+            const kbb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+            b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 12));
+            b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 10));
+            bounced = true;
+            olAwardVsAch(a.id, "vs_boyo");
+          }
+          if (b.shieldT > 0) {
+            a.kbvx = -nx * 560;
+            a.kbvy = -ny * 460;
+            const kba = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+            a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 12));
+            a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 10));
+            bounced = true;
+            olAwardVsAch(b.id, "vs_boyo");
+          }
+          if (bounced) {
+            sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45);
+            olBroadcast({ t: "sfx", kind: "bounce" });
+          }
+        }
+      }
+    }
+
+    // アイテム出現
+    OL.itemTimer -= dt;
+    if (OL.itemTimer <= 0 && OL.items.length < 3) {
+      OL.itemTimer = 5.5 + Math.random() * 3.5;
+      const t = ITEM_TYPES[(Math.random() * ITEM_TYPES.length) | 0];
+      OL.items.push({ x: 200 + Math.random() * (W - 400), y: F.y0 + 18 + Math.random() * (F.y1 - F.y0 - 36), type: t, life: 16 });
+    }
+    // 低確率で対戦専用「復活の兆し」が出現
+    OL.omenTimer -= dt;
+    if (OL.omenTimer <= 0) {
+      OL.omenTimer = 18 + Math.random() * 12;
+      if (Math.random() < 0.35 && !OL.items.some(it => it.type === "revive_omen")) {
+        OL.items.push({ x: 220 + Math.random() * (W - 440), y: F.y0 + 24 + Math.random() * (F.y1 - F.y0 - 48), type: "revive_omen", life: 18 });
+      }
+    }
+    for (let i = OL.items.length - 1; i >= 0; i--) {
+      const it = OL.items[i];
+      it.life -= dt;
+      if (it.life <= 0) { OL.items.splice(i, 1); continue; }
+      for (const p of OL.players) {
+        if (!p.alive) continue;
+        if (Math.hypot(p.x - it.x, p.y - it.y) < 28) {
+          if (it.type === "revive_omen") {
+            p.hasReviveOmen = true;
+            OL.msg = p.name + " が「復活の兆し」を拾った！";
+            sound(1040, 0.08); setTimeout(() => sound(1320, 0.12), 65);
+            olBroadcast({ t: "sfx", kind: "tone", f: 1320, d: 0.14 });
+          } else {
+            p.item = it.type;
+            OL.msg = p.name + " が " + ITEM_DEF[it.type].name + " を拾った！";
+            sound(1040, 0.08); setTimeout(() => sound(1320, 0.1), 65);
+            olBroadcast({ t: "sfx", kind: "tone", f: 1040, d: 0.1 });
+          }
+          OL.items.splice(i, 1);
+          break;
+        }
+      }
+    }
+
+    // 敵（追跡兵）
+    const aliveList = OL.players.filter(p => p.alive);
+    for (const o of OL.soldiers) {
+      o.grace = Math.max(0, o.grace - dt);
+      if (o.grace <= 0 && aliveList.length > 0) {
+        let tgt = aliveList[0], minD = 1e9;
+        for (const p of aliveList) { const d = Math.hypot(p.x - o.x, p.y - o.y); if (d < minD) { minD = d; tgt = p; } }
+        const sp = Math.min(200, 95 + 8 * OL.level);
+        const dx = tgt.x - o.x, dy = tgt.y - o.y, d = Math.hypot(dx, dy) || 1;
+        o.x = Math.max(110, Math.min(W - 110, o.x + dx / d * sp * dt));
+        o.y = Math.max(F.y0, Math.min(F.y1, o.y + dy / d * sp * dt));
+        for (const p of aliveList) {
+          if (p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - o.x, p.y - o.y) < 20) olKillPlayer(p, "兵士に捕まった！", "caught");
+        }
+      }
+    }
+    // 地雷
+    for (const m of OL.mines) {
+      m.grace = Math.max(0, m.grace - dt);
+      if (m.grace > 0) continue;
+      for (const p of OL.players) {
+        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 16) olKillPlayer(p, "地雷を踏んだ！", "mine");
+      }
+    }
+    // 狙撃兵
+    const cd = Math.max(1.4, 2.8 - 0.12 * OL.level);
+    for (const h of OL.shooters) {
+      h.flash = Math.max(0, h.flash - dt);
+      if (aliveList.length === 0) continue;
+      h.t += dt;
+      if (!h.aim && h.t >= cd - 0.6 && h.t < cd) {
+        const tgt = aliveList[(Math.random() * aliveList.length) | 0];
+        h.aim = { x: tgt.x, y: tgt.y - 12 };
+      }
+      if (h.t >= cd && h.aim) {
+        const ex = h.aim.x - h.x, ey = h.aim.y - (h.y - 20), l = Math.hypot(ex, ey) || 1;
+        OL.bullets.push({ x: h.x, y: h.y - 20, vx: ex / l * 250, vy: ey / l * 250 });
+        h.t = 0; h.aim = null; h.flash = 0.12;
+      }
+    }
+    for (const b of OL.bullets) {
+      b.x += b.vx * dt; b.y += b.vy * dt;
+      for (const p of OL.players) {
+        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - b.x, p.y - (b.y + 12)) < 14) {
+          olKillPlayer(p, "撃たれた！", "shot");
+        }
+      }
+    }
+    OL.bullets = OL.bullets.filter(b => b.x > 105 && b.x < W - 105 && b.y > 0 && b.y < H);
+  }
+
+  // 状態ブロードキャスト（約25Hz）
+  OL.syncAccum += dt;
+  if (OL.syncAccum >= 0.04) {
+    OL.syncAccum = 0;
+    olBroadcast({
+      t: "state", phase: OL.phase, cd: OL.cd, elapsed: OL.elapsed, level: OL.level,
+      globalInvT: OL.globalInvT, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash,
+      players: OL.players, soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
+      mines: OL.mines, patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights, items: OL.items,
+      cutin: OL.cutin
+    });
+  }
+}
+
+function olDrawSkinAt(x, y, skin, face, walk, moving, scale) {
+  g.save();
+  g.translate(x, y);
+  if (scale && scale !== 1) g.scale(scale, scale);
+  const img = skin === "s" ? altImgS : (skin === "o" ? altImgO : null);
+  if (img && img.complete && img.naturalWidth > 0) {
+    const h = skin === "s" ? 96 : 58, w = h * (img.naturalWidth / img.naturalHeight);
+    const bob = moving ? Math.abs(Math.sin(walk || 0)) * 4 : 0;
+    g.save();
+    g.translate(0, -bob);
+    if (face < 0) g.scale(-1, 1);
+    g.drawImage(img, -w / 2, -h, w, h);
+    g.restore();
+  } else {
+    let styled = {
+      walk, moving, face, body: "#e8553b", dark: "#b23a22", pants: "#3b4a5a",
+      boots: "#f2f2f2", skin: "#f0c9a0", hat: "#2a2018", hatDark: "#1a140e", stripe: "#fff"
+    };
+    if (skin === "girl") styled = Object.assign(styled, { skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214" });
+    else if (skin === "leader") styled = Object.assign(styled, { skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null });
+    else if (skin === "announcer") styled = Object.assign(styled, { skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+    drawChar(0, 0, styled);
+  }
+  g.restore();
+}
+
+function olDraw() {
+  if (OL.phase === "lobby") {
+    g.fillStyle = "#161c28"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#4eff8a"; g.textAlign = "center"; g.font = "bold 30px monospace";
+    g.fillText("🌐 オンライン対戦ロビー (部屋コード: " + OL.roomCode + ")", W / 2, 54);
+    g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
+    g.fillText("参加メンバーを決めて次へ進んでください", W / 2, 86);
+
+    // 参加プレイヤー一覧（スマブラ風：常に4枠固定、各枠ごとに個別CPU設定）
+    const boxW = 240, gap = 20, boxH = 176;
+    const startX = W / 2 - (4 * boxW + 3 * gap) / 2;
+    const humans = OL.players.filter(p => !p.isCpu);
+    const cpuNames = olBuildCpuSlotNames(humans.length);
+    for (let i = 0; i < 4; i++) {
+      const bx = startX + i * (boxW + gap), by = 110;
+      const focused = OL.lobbyCursor === i;
+      const isHuman = i < humans.length;
+      const p = isHuman ? humans[i] : (OL.cpuSlots[i] ? { name: cpuNames[i] || olSkinName(OL.cpuSlots[i]), skin: OL.cpuSlots[i], isCpu: true, ready: true } : null);
+      if (p) {
+        g.fillStyle = p.isCpu ? "#252b3b" : "#222b3d";
+        g.strokeStyle = focused ? "#ffe04a" : (p.id === OL.myId ? "#4eff8a" : (p.isCpu ? "#63b3ed" : "#667"));
+        g.lineWidth = focused ? 4 : 2;
+        g.fillRect(bx, by, boxW, boxH); g.strokeRect(bx, by, boxW, boxH);
+        olDrawSkinAt(bx + boxW / 2, by + 114, p.skin, 1, 0, false, 1.0);
+        g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 16px monospace";
+        g.fillText(p.name + (p.id === OL.myId ? " (あなた)" : (p.isCpu ? " [CPU]" : "")), bx + boxW / 2, by + 140);
+        g.fillStyle = p.isCpu ? "#63b3ed" : (p.ready ? "#4eff8a" : "#aaa"); g.font = "bold 14px monospace";
+        g.fillText(p.skin === "o" ? "大江裕" : (SKIN_LABEL[p.skin] || p.skin), bx + boxW / 2, by + 162);
+        if (p.id === OL.myId || (OL.isHost && !isHuman)) {
+          g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "bold 13px monospace";
+          g.fillText("▲", bx + boxW / 2, by + 18);
+          g.fillText("▼", bx + boxW / 2, by + boxH - 4);
+        }
+      } else {
+        g.fillStyle = focused ? "#1f2738" : "#171c26";
+        g.strokeStyle = focused ? "#ffe04a" : "#445";
+        g.lineWidth = focused ? 4 : 2;
+        if (!focused) g.setLineDash([8, 6]);
+        g.fillRect(bx, by, boxW, boxH); g.strokeRect(bx, by, boxW, boxH);
+        g.setLineDash([]);
+        g.fillStyle = focused ? "#ffe04a" : "#6e7a94"; g.textAlign = "center"; g.font = "bold 18px monospace";
+        g.fillText("waiting...", bx + boxW / 2, by + 84);
+        if (OL.isHost) {
+          g.fillStyle = focused ? "#4eff8a" : "#889"; g.font = "12px monospace";
+          g.fillText("▲▼ / クリックでCPU追加", bx + boxW / 2, by + 114);
+        }
+      }
+    }
+
+    const btns = [
+      { idx: 4, x: W / 2 - 225, y: 312, w: 215, h: 40, label: OL.isHost ? "▶ モード選択へ" : "✓ 準備切替" },
+      { idx: 5, x: W / 2 + 10,  y: 312, w: 215, h: 40, label: "🚪 部屋を退出" }
+    ];
+    for (const b of btns) {
+      const foc = OL.lobbyCursor === b.idx;
+      g.fillStyle = foc ? (b.idx === 4 ? "#1f6f3b" : "#7a2929") : "#252c3d";
+      g.strokeStyle = foc ? "#ffe04a" : "#778"; g.lineWidth = foc ? 3 : 1.5;
+      g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.font = "bold 16px monospace";
+      g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 26);
+    }
+    g.fillStyle = "#aaa"; g.font = "12px monospace";
+    g.fillText("A/D・←→: 枠/ボタン選択　W/S・↑↓: キャラ/CPU切替　Space/Enter: 決定　クリック操作可", W / 2, H - 16);
+    return;
+  }
+
+  if (OL.phase === "mode_select") {
+    g.fillStyle = "#161c28"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#4eff8a"; g.textAlign = "center"; g.font = "bold 32px monospace";
+    g.fillText("対戦モード選択", W / 2, 72);
+    g.fillStyle = "#cfd8e3"; g.font = "15px monospace";
+    g.fillText(OL.isHost ? "遊ぶルールを選んでください" : "ホストがモードを選択中...", W / 2, 108);
+    const cards = [
+      { idx: 0, x: W / 2 - 330, y: 140, w: 300, h: 150, title: "サバイバル", sub: "白い四角の中で生き残れ！", sub2: "最後の1人になるまで勝負" },
+      { idx: 1, x: W / 2 + 30,  y: 140, w: 300, h: 150, title: "スコアアタック", sub: "左右のラインを往復！", sub2: "より多く往復した人の勝ち" }
+    ];
+    for (const c of cards) {
+      const foc = OL.isHost ? (OL.modeSelectCursor === c.idx) : (OL.olMode === (c.idx === 0 ? "survival" : "scoreattack"));
+      g.fillStyle = foc ? (c.idx === 0 ? "#1f6f3b" : "#2b6cb0") : "#1e2432";
+      g.strokeStyle = foc ? "#ffe04a" : "#556";
+      g.lineWidth = foc ? 4 : 2;
+      g.fillRect(c.x, c.y, c.w, c.h); g.strokeRect(c.x, c.y, c.w, c.h);
+      g.fillStyle = "#fff"; g.font = "bold 26px monospace";
+      g.fillText((foc ? "▶ " : "") + c.title, c.x + c.w / 2, c.y + 58);
+      g.fillStyle = foc ? "#ffe04a" : "#9aa8c7"; g.font = "14px monospace";
+      g.fillText(c.sub, c.x + c.w / 2, c.y + 96);
+      g.fillStyle = "#cfd8e3"; g.font = "13px monospace";
+      g.fillText(c.sub2, c.x + c.w / 2, c.y + 122);
+    }
+    if (OL.isHost) {
+      const backFoc = OL.modeSelectCursor === 2;
+      g.fillStyle = backFoc ? "#7a2929" : "#252c3d";
+      g.strokeStyle = backFoc ? "#ffe04a" : "#778"; g.lineWidth = backFoc ? 3 : 1.5;
+      g.fillRect(W / 2 - 110, 322, 220, 40); g.strokeRect(W / 2 - 110, 322, 220, 40);
+      g.fillStyle = "#fff"; g.font = "bold 16px monospace";
+      g.fillText((backFoc ? "▶ " : "") + "← プレイヤー選択へ", W / 2, 348);
+    }
+    g.fillStyle = "#aaa"; g.font = "12px monospace";
+    g.fillText("A/D・←→: 選択　Space/Enter: 決定・開始　Esc: もどる　クリック操作可", W / 2, H - 16);
+    return;
+  }
+
+  if (OL.phase === "quit_notice") {
+    g.fillStyle = "rgba(15,18,28,0.95)"; g.fillRect(0, 0, W, H);
+    g.fillStyle = "#ffd84a"; g.textAlign = "center"; g.font = "bold 28px monospace";
+    g.fillText(OL.quitNoticeMsg || "他プレイヤーが脱北をやめたため、ロビーに戻ります", W / 2, H / 2 - 20);
+    g.fillStyle = "#1f6f3b"; g.strokeStyle = "#4eff8a"; g.lineWidth = 3;
+    g.fillRect(W / 2 - 90, H / 2 + 24, 180, 44); g.strokeRect(W / 2 - 90, H / 2 + 24, 180, 44);
+    g.fillStyle = "#fff"; g.font = "bold 20px monospace";
+    g.fillText("OK (Enter/Space)", W / 2, H / 2 + 53);
+    return;
+  }
+
+  if (OL.phase === "result") {
+    // カービィ64風リザルト背景（明るい青空・虹色グラデーション＋雲＋丘）
+    const sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#4ec5ff"); sky.addColorStop(0.55, "#b3f0ff"); sky.addColorStop(1, "#eaffd0");
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+    // 太陽の光線
+    g.save();
+    g.translate(W / 2, 140);
+    g.fillStyle = "rgba(255,255,200,0.28)";
+    for (let i = 0; i < 12; i++) {
+      g.rotate(Math.PI / 6);
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(-22, -480); g.lineTo(22, -480); g.closePath(); g.fill();
+    }
+    g.restore();
+    // 緑の丘
+    g.fillStyle = "#5ed66b"; g.beginPath(); g.ellipse(W * 0.25, H + 30, 460, 170, 0, 0, 7); g.fill();
+    g.fillStyle = "#43bd54"; g.beginPath(); g.ellipse(W * 0.75, H + 40, 480, 165, 0, 0, 7); g.fill();
+
+    const isScore = OL.olMode === "scoreattack";
+    const rankedList = OL.players.slice().sort((a, b) => isScore
+      ? (((b.laps || 0) - (a.laps || 0)) || ((b.deathT || 0) - (a.deathT || 0)))
+      : ((b.id === OL.winnerId ? 1 : 0) - (a.id === OL.winnerId ? 1 : 0))
+    );
+    const rankMap = new Map();
+    if (isScore) {
+      let curRank = 1;
+      rankedList.forEach((rp, idx) => {
+        if (idx > 0 && (rp.laps || 0) < (rankedList[idx - 1].laps || 0)) curRank = idx + 1;
+        rankMap.set(rp.id, curRank);
+      });
+    }
+    const topScore = isScore && rankedList.length ? (rankedList[0].laps || 0) : 0;
+    const scoreWinners = isScore ? rankedList.filter(p => (p.laps || 0) === topScore) : [];
+    const winner = isScore ? (scoreWinners.length === 1 ? scoreWinners[0] : null) : OL.players.find(p => p.id === OL.winnerId);
+
+    if ((OL.resultCutinT || 0) < 1.6) {
+      g.fillStyle = "rgba(0,0,0,0.72)"; g.fillRect(0, 0, W, H);
+      const slide = Math.min(1, (OL.resultCutinT || 0) / 0.18);
+      g.fillStyle = "#1f6f3b"; g.fillRect(0, H / 2 - 58, W * slide, 116);
+      g.fillStyle = "#ffd84a"; g.fillRect(0, H / 2 - 58, W * slide, 6); g.fillRect(0, H / 2 + 52, W * slide, 6);
+      const cutActor = winner || (scoreWinners[0] || null);
+      if (cutActor) olDrawSkinAt(120 * slide + 40, H - 10, cutActor.skin, 1, 0, false, 3.0);
+      g.fillStyle = "#fff"; g.strokeStyle = "#111"; g.lineWidth = 7;
+      g.textAlign = "center"; g.font = "bold 46px serif";
+      const txt = winner ? (winner.name + " の勝ち！") : (isScore && scoreWinners.length > 1 ? "同点引き分け！" : "引き分け！");
+      g.strokeText(txt, W / 2 + 40, H / 2 + 16);
+      g.fillText(txt, W / 2 + 40, H / 2 + 16);
+      return;
+    }
+    g.fillStyle = "#fff"; g.strokeStyle = "#1d4f86"; g.lineWidth = 6;
+    g.textAlign = "center"; g.font = "bold 40px monospace";
+    const headTxt = winner
+      ? ("★ " + winner.name + " の勝ち！" + (isScore ? (" (" + (winner.laps || 0) + "回)") : "") + " ★")
+      : (isScore && scoreWinners.length > 1 ? ("★ 同率1位 (" + topScore + "回) ★") : "★ RESULT ★");
+    g.strokeText(headTxt, W / 2, 58);
+    g.fillText(headTxt, W / 2, 58);
+
+    // プレイヤーを横一列に並べる（スコアアタックは順位順＆全員生存姿＋順位・回数表示、サバイバルは勝者王冠・敗者お墓）
+    const displayList = isScore ? rankedList : OL.players;
+    const n = Math.max(1, displayList.length);
+    const gap = Math.min(260, (W - 160) / n);
+    const baseX = W / 2 - ((n - 1) * gap) / 2;
+    displayList.forEach((p, idx) => {
+      const px = baseX + idx * gap;
+      const py = 248;
+      const rank = isScore ? (rankMap.get(p.id) || (idx + 1)) : 0;
+      const isWin = isScore ? (rank === 1) : (OL.winnerId && p.id === OL.winnerId);
+      if (isScore || isWin) {
+        olDrawSkinAt(px, py, p.skin, 1, isWin ? performance.now() / 160 : 0, isWin, isWin ? 1.35 : 1.12);
+        if (isWin) {
+          g.fillStyle = "#ffd84a"; g.strokeStyle = "#a66a00"; g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(px - 20, py - 86); g.lineTo(px - 22, py - 110); g.lineTo(px - 8, py - 98);
+          g.lineTo(px, py - 116); g.lineTo(px + 8, py - 98); g.lineTo(px + 22, py - 110);
+          g.lineTo(px + 20, py - 86); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = "#e02020"; g.font = "bold 18px monospace";
+          g.fillText("WIN!", px, py - 124);
+        }
+      } else {
+        // サバイバル敗者はお墓
+        g.fillStyle = "#7a828f"; g.strokeStyle = "#444c57"; g.lineWidth = 3;
+        g.beginPath(); g.roundRect(px - 28, py - 74, 56, 74, [24, 24, 4, 4]); g.fill(); g.stroke();
+        g.fillStyle = "#565e6b"; g.fillRect(px - 36, py - 8, 72, 12);
+        g.fillStyle = "#333"; g.font = "bold 18px serif"; g.textAlign = "center";
+        g.fillText("RIP", px, py - 34);
+      }
+      g.fillStyle = "#222"; g.font = "bold 18px monospace";
+      g.fillText(p.name, px, py + 28);
+      if (isScore) {
+        const rankColor = rank === 1 ? "#d97706" : (rank === 2 ? "#475569" : (rank === 3 ? "#9a3412" : "#334155"));
+        g.fillStyle = rankColor;
+        g.font = "bold 17px monospace";
+        g.fillText(rank + "位  " + (p.laps || 0) + "回", px, py + 52);
+      }
+      if (p.vote === "rematch") {
+        g.fillStyle = "#157a2a"; g.font = "bold 13px monospace";
+        g.fillText("もう一度待機中…", px, py + (isScore ? 72 : 52));
+      }
+    });
+
+    const rBtns = [
+      { idx: 0, x: W / 2 - 220, y: 342, w: 205, h: 42, label: "もう一度対戦" },
+      { idx: 1, x: W / 2 + 15,  y: 342, w: 205, h: 42, label: "やめる" }
+    ];
+    for (const b of rBtns) {
+      const foc = !OL.quitConfirmOpen && OL.resultCursor === b.idx;
+      g.fillStyle = foc ? (b.idx === 0 ? "#1f6f3b" : "#b91c1c") : "#252c3d";
+      g.strokeStyle = foc ? "#ffe04a" : "#fff"; g.lineWidth = foc ? 4 : 2;
+      g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+      g.fillStyle = "#fff"; g.font = "bold 17px monospace";
+      g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 27);
+    }
+
+    if (OL.quitConfirmOpen) {
+      g.fillStyle = "rgba(0,0,0,0.68)"; g.fillRect(0, 0, W, H);
+      g.fillStyle = "#1e2432"; g.strokeStyle = "#ffd84a"; g.lineWidth = 3;
+      g.fillRect(W / 2 - 210, H / 2 - 80, 420, 160); g.strokeRect(W / 2 - 210, H / 2 - 80, 420, 160);
+      g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center";
+      g.fillText("本当に終了しますか？", W / 2, H / 2 - 24);
+      const cBtns = [
+        { idx: 0, x: W / 2 - 150, y: H / 2 + 14, w: 130, h: 42, label: "はい" },
+        { idx: 1, x: W / 2 + 20,  y: H / 2 + 14, w: 130, h: 42, label: "いいえ" }
+      ];
+      for (const b of cBtns) {
+        const foc = OL.quitConfirmCursor === b.idx;
+        g.fillStyle = foc ? (b.idx === 0 ? "#b91c1c" : "#1f6f3b") : "#334";
+        g.strokeStyle = foc ? "#ffe04a" : "#889"; g.lineWidth = foc ? 3 : 1.5;
+        g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+        g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 27);
+      }
+    }
+    return;
+  }
+
+  // プレイ・カウントダウン・カットイン中のフィールド描画
+  g.fillStyle = "#8f8f88"; g.fillRect(0, 0, W, H);
+  g.fillStyle = "#2f6fb5"; g.fillRect(W / 2 - 120, 72, 240, 50);
+  g.fillStyle = "#fff"; g.font = "bold 12px monospace"; g.textAlign = "center"; g.fillText("共同警備区域", W / 2, 114);
+  g.fillStyle = "#b9b9b3"; g.fillRect(W / 2 - 8, 126, 16, H - 144);
+  // サバイバルモードは白い四角で囲まれたエリアを表示
+  if (OL.olMode === "survival") {
+    g.save();
+    g.strokeStyle = "#ffffff";
+    g.lineWidth = 6;
+    g.strokeRect(SURV_BOX.x0, SURV_BOX.y0, SURV_BOX.x1 - SURV_BOX.x0, SURV_BOX.y1 - SURV_BOX.y0);
+    g.restore();
+  }
+  // スコアアタック時のみ左右の黄色エリアを表示（サバイバルでは廃止）
+  if (OL.olMode === "scoreattack") {
+    const meDraw = OL.players.find(p => p.id === OL.myId);
+    [0, 1].forEach(i => {
+      const on = meDraw && meDraw.alive ? (meDraw.target === i) : (i === 1);
+      g.fillStyle = on ? "rgba(255,230,0,.45)" : "rgba(255,255,255,.12)";
+      g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
+      g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
+    });
+  }
+
+  // 地雷
+  for (const m of OL.mines) {
+    g.fillStyle = "#5a4a38"; g.beginPath(); g.ellipse(m.x, m.y + 18, 12, 6, 0, 0, 7); g.fill();
+    g.fillStyle = "#333"; g.beginPath(); g.ellipse(m.x, m.y + 16, 8, 4, 0, 0, 7); g.fill();
+  }
+  // アイテム（「復活の兆し」含む）
+  for (const it of OL.items) {
+    const isOmen = it.type === "revive_omen";
+    const def = isOmen ? { color: "#ff77ff", bg: "#4a0055", icon: "✨" } : ITEM_DEF[it.type];
+    const bob = Math.sin(performance.now() / 220 + it.x) * 4;
+    g.fillStyle = def.bg; g.strokeStyle = def.color; g.lineWidth = isOmen ? 4 : 3;
+    g.beginPath(); g.arc(it.x, it.y + bob, isOmen ? 18 : 15, 0, 7); g.fill(); g.stroke();
+    g.font = "18px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillText(def.icon, it.x, it.y + bob + 1);
+    g.textBaseline = "alphabetic";
+  }
+  // プレイヤー全員描画
+  const blink = Math.floor(performance.now() / 80) % 2 === 0;
+  for (const p of OL.players) {
+    if (!p.alive) {
+      if (p.deathAnimActive) {
+        // 全員に1人プレイ時と同じ死亡演出を表示
+        const t = p.deathAnimT || 0;
+        g.save();
+        g.translate(p.x, p.y + 18);
+        if (p.deathType === "mine" || p.deathType === "shot") {
+          if (t < 0.7) {
+            const r = 24 + t * 150, a = Math.max(0, 1 - t / 0.7);
+            const gr = g.createRadialGradient(0, -20, 4, 0, -20, r);
+            gr.addColorStop(0, "rgba(255,255,220," + a + ")");
+            gr.addColorStop(0.4, "rgba(255,170,30," + (a * 0.9) + ")");
+            gr.addColorStop(1, "rgba(200,40,0,0)");
+            g.fillStyle = gr; g.beginPath(); g.arc(0, -20, r, 0, 7); g.fill();
+            g.strokeStyle = "rgba(255,255,255," + (a * 0.8) + ")"; g.lineWidth = 4;
+            g.beginPath(); g.arc(0, -10, t * 520, 0, 7); g.stroke();
+          }
+          for (let i = 0; i < 6; i++) {
+            const k = t - 0.15 - i * 0.05; if (k <= 0 || k > 1.2) continue;
+            g.fillStyle = "rgba(60,60,60," + Math.max(0, .5 - k * .4) + ")";
+            g.beginPath(); g.arc((i - 2.5) * 12, -20 - k * 70 - i * 6, 10 + k * 26, 0, 7); g.fill();
+          }
+        } else {
+          g.rotate(Math.min(t * 2.4, 1.45) * (p.face || 1));
+          olDrawSkinAt(0, 0, p.skin, p.face, 0, false, 1.0);
+        }
+        g.restore();
+        if (p.hasReviveOmen && p.id === OL.myId) {
+          g.fillStyle = "#ff77ff"; g.font = "bold 14px monospace"; g.textAlign = "center";
+          g.fillText("[P] 復活チャンス!", p.x, p.y - 54);
+        }
+        continue;
+      }
+      // 演出後（および他プレイヤーの画面）は墓を表示
+      g.fillStyle = "rgba(80,80,90,0.82)";
+      g.beginPath(); g.roundRect(p.x - 16, p.y - 24, 32, 38, [12, 12, 2, 2]); g.fill();
+      g.fillStyle = "#fff"; g.font = "bold 10px monospace"; g.textAlign = "center";
+      g.fillText(p.hasReviveOmen && p.id === OL.myId ? "[P]復活!" : "RIP", p.x, p.y - 2);
+      continue;
+    }
+    if (OL.globalInvT > 0 && blink) continue;
+    if (p.speedT > 0 && (p.speedT > 1 || blink)) {
+      g.strokeStyle = "rgba(62,200,255,.65)"; g.lineWidth = 3;
+      for (let i = 0; i < 3; i++) {
+        g.beginPath();
+        g.moveTo(p.x - (p.face || 1) * (14 + i * 8), p.y - 10 + i * 10);
+        g.lineTo(p.x - (p.face || 1) * (28 + i * 10), p.y - 10 + i * 10);
+        g.stroke();
+      }
+    }
+    olDrawSkinAt(p.x, p.y + 18, p.skin, p.face, p.walk, p.moving, 1.0);
+    if (p.reviveBeamT > 0) {
+      const lt = 0.85 - p.reviveBeamT;
+      const beamAlpha = lt < 0.25 ? (lt / 0.25) * 0.8 : Math.max(0, (0.85 - lt) / 0.6) * 0.8;
+      const beamW = 70 + Math.sin(OL.elapsed * 14) * 12;
+      g.save();
+      const gr = g.createLinearGradient(p.x - beamW / 2, 0, p.x + beamW / 2, 0);
+      gr.addColorStop(0, "rgba(255,255,220,0)");
+      gr.addColorStop(0.25, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
+      gr.addColorStop(0.5, "rgba(255,255,255," + beamAlpha + ")");
+      gr.addColorStop(0.75, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
+      gr.addColorStop(1, "rgba(255,255,220,0)");
+      g.fillStyle = gr;
+      g.fillRect(p.x - beamW / 2, 0, beamW, p.y + 30);
+      g.fillStyle = "rgba(255,255,220," + (beamAlpha * 0.85) + ")";
+      g.beginPath();
+      g.ellipse(p.x, p.y + 18, beamW * 0.45, 14, 0, 0, 7);
+      g.fill();
+      g.restore();
+    }
+    if (p.shieldT > 0 && (p.shieldT > 1 || blink)) {
+      g.strokeStyle = "#ffd84a"; g.lineWidth = 3;
+      g.fillStyle = "rgba(255,216,74,.16)";
+      g.beginPath(); g.arc(p.x, p.y - 8, 28, 0, 7); g.fill(); g.stroke();
+    }
+    if (p.stunT > 0) {
+      g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center";
+      g.fillText("★スタン", p.x, p.y - 44);
+    }
+    g.fillStyle = p.id === OL.myId ? "#4eff8a" : "#fff";
+    g.font = "bold 12px monospace"; g.textAlign = "center";
+    g.fillText(p.name + (p.hasReviveOmen ? " ✨" : ""), p.x, p.y - 54);
+  }
+  // 敵
+  for (const o of OL.soldiers) {
+    drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: true, face: 1,
+      body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
+  }
+  for (const h of OL.shooters) {
+    if (h.aim) {
+      g.strokeStyle = "rgba(255,40,40,.65)"; g.lineWidth = 1.5; g.setLineDash([6, 6]);
+      g.beginPath(); g.moveTo(h.x, h.y - 20); g.lineTo(h.aim.x, h.aim.y); g.stroke(); g.setLineDash([]);
+    }
+    drawChar(h.x, h.y + 14, { walk: 0, moving: false, face: 1,
+      body: "#566676", dark: "#3a4654", pants: "#3a4654", boots: "#111", skin: "#f0c9a0", hat: "#3a4650", hatDark: "#26303a" });
+  }
+  for (const b of OL.bullets) {
+    g.fillStyle = "#ff0"; g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill();
+  }
+
+  // 上部HUD
+  const me = OL.players.find(p => p.id === OL.myId);
+  g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56);
+  g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 17px monospace";
+  g.fillText((OL.olMode === "scoreattack" ? "[オンライン・スコアアタック]" : "[オンライン・サバイバル]") + " 部屋:" + OL.roomCode + "  生存:" + OL.players.filter(p => p.alive).length + "/" + OL.players.length, 12, 24);
+  g.font = "13px monospace";
+  g.fillStyle = me && me.hasReviveOmen ? "#ff77ff" : "#aaa";
+  g.fillText(me && me.hasReviveOmen ? "✨ 復活の兆し 所持中 (死亡時Pキーで発動)" : "復活の兆し: なし", 12, 46);
+  g.textAlign = "center"; g.fillStyle = me && me.item ? ITEM_DEF[me.item].color : "#888";
+  g.font = "bold 15px monospace";
+  g.fillText(me && me.item ? ITEM_DEF[me.item].icon + " " + ITEM_DEF[me.item].name + " [Space]" : "アイテムなし", W / 2 + 120, 34);
+  g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+  g.fillText("Lv." + OL.level + "  " + fmtTime(OL.elapsed), W - 12, 34);
+  if (OL.olMode === "scoreattack") {
+    const corners = [
+      { x: 16, y: 80, align: "left" },
+      { x: W - 16, y: 80, align: "right" },
+      { x: 16, y: H - 24, align: "left" },
+      { x: W - 16, y: H - 24, align: "right" }
+    ];
+    OL.players.slice(0, 4).forEach((cp, ci) => {
+      const c = corners[ci];
+      g.save();
+      g.textAlign = c.align;
+      g.font = "bold 14px monospace";
+      g.fillStyle = "rgba(0,0,0,0.65)";
+      const tTxt = (cp.alive && cp.scoreTimer > 0) ? (" [" + cp.scoreTimer.toFixed(1) + "s]") : "";
+      const label = cp.name + ": " + (cp.alive ? ((cp.laps || 0) + "回" + tTxt) : "粛清 (" + (cp.laps || 0) + "回)");
+      const tw = g.measureText(label).width + 12;
+      const bx = c.align === "left" ? c.x - 6 : c.x - tw + 6;
+      g.fillRect(bx, c.y - 16, tw, 22);
+      const urgent = cp.alive && cp.scoreTimer > 0 && cp.scoreTimer <= 3.0;
+      g.fillStyle = !cp.alive ? "#ff6b6b" : (urgent ? (blink ? "#ff4444" : "#fff") : "#ffe04a");
+      g.fillText(label, c.x, c.y);
+      g.restore();
+    });
+    if (OL.phase === "play" && me && me.alive && me.scoreTimer > 0) {
+      const r = Math.max(0, Math.min(1, me.scoreTimer / 10.0));
+      g.fillStyle = "#333"; g.fillRect(0, 56, W, 8);
+      g.fillStyle = me.scoreTimer <= 3.0 ? "#f55" : "#4d4"; g.fillRect(0, 56, W * r, 8);
+    }
+  }
+
+  if (OL.phase === "countdown") {
+    g.fillStyle = "#fff"; g.font = "bold 64px monospace"; g.textAlign = "center";
+    g.fillText(Math.ceil(OL.cd), W / 2, H / 2);
+  }
+  if (me && me.flashBlindT > 0) {
+    g.fillStyle = "rgba(255,255,255," + Math.min(0.95, me.flashBlindT) + ")";
+    g.fillRect(0, 0, W, H);
+  }
+  if (OL.fxFlash > 0) {
+    g.fillStyle = "rgba(255,255,255," + Math.min(0.85, OL.fxFlash / 0.45) + ")";
+    g.fillRect(0, 0, W, H);
+  }
+  // 「復活の兆し」全員カットイン（左側に発動プレイヤーのスキン）
+  if (OL.phase === "cutin" && OL.cutin) {
+    const t = OL.cutin.t;
+    g.save();
+    g.fillStyle = "rgba(0,0,0,0.72)"; g.fillRect(0, 0, W, H);
+    const bandY = H / 2 - 62, bandH = 124;
+    g.fillStyle = "#b91c1c"; g.fillRect(0, bandY, W, bandH);
+    g.fillStyle = "#ffe04a"; g.fillRect(0, bandY, W, 5); g.fillRect(0, bandY + bandH - 5, W, 5);
+    const slideIn = Math.min(1, t / 0.2);
+    const olCutinImg = (OL.cutin.skin === "s") ? getToriCutinImg(OL.cutin.toriIdx) : null;
+    if (olCutinImg && olCutinImg.complete && olCutinImg.naturalWidth > 0) {
+      const imgH = 380;
+      const imgW = imgH * (olCutinImg.naturalWidth / olCutinImg.naturalHeight);
+      const easeOut = 1 - Math.pow(1 - slideIn, 3);
+      g.save();
+      g.globalAlpha = slideIn;
+      g.drawImage(olCutinImg, -imgW + (imgW + 18) * easeOut, H - imgH, imgW, imgH);
+      g.restore();
+    } else {
+      const imgX = -120 + 280 * slideIn;
+      olDrawSkinAt(imgX, H - 10, OL.cutin.skin, 1, 0, false, 3.2);
+    }
+    g.fillStyle = "#fff8dc"; g.strokeStyle = "#111"; g.lineWidth = 7;
+    g.textAlign = "center"; g.font = "bold 40px serif";
+    g.strokeText(OL.cutin.actorName + " " + OL.cutin.quote, W / 2 + 120, H / 2 + 14);
+    g.fillText(OL.cutin.actorName + " " + OL.cutin.quote, W / 2 + 120, H / 2 + 14);
+    g.restore();
+  }
+  g.textAlign = "center"; g.fillStyle = "#ff0"; g.font = "bold 16px monospace";
+  g.fillText(OL.msg, W / 2, H - 8);
+}
+
+// オンラインエントリーモーダルのボタンイベント
+document.getElementById("ol-create-btn").addEventListener("click", olCreateRoom);
+document.getElementById("ol-join-btn").addEventListener("click", olJoinRoom);
+document.getElementById("ol-close-btn").addEventListener("click", closeOnlineEntryModal);
+document.getElementById("online-entry-modal").addEventListener("click", e => {
+  if (e.target.id === "online-entry-modal") closeOnlineEntryModal();
+});
+
+// タイトル画面に「🌐 オンライン対戦 (Oキーではなくクリック/項目)」ボタンを追加（v2.0）
+// v2.2: シングルメニューからオンライン対戦ボタン削除
+const _origPointerCheck = cv.onclick;
+addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  const entryOpen = document.getElementById("online-entry-modal").classList.contains("open");
+  if (entryOpen) {
+    if (e.key === "Escape") closeOnlineEntryModal();
+    return;
+  }
+  if (!OL.active) {
+    if (st.mode === "title" && k === "n") { openOnlineEntryModal(); return; }
+    return;
+  }
+  if (OL.phase === "lobby") {
+    const order = [0, 1, 2, 3, 4, 5];
+    if (k === "arrowleft" || k === "a") {
+      const ci = Math.max(0, order.indexOf(OL.lobbyCursor));
+      OL.lobbyCursor = order[(ci + order.length - 1) % order.length];
+      sound(520, 0.04);
+    } else if (k === "arrowright" || k === "d") {
+      const ci = Math.max(0, order.indexOf(OL.lobbyCursor));
+      OL.lobbyCursor = order[(ci + 1) % order.length];
+      sound(520, 0.04);
+    } else if (k === "arrowup" || k === "w") {
+      if (OL.lobbyCursor >= 0 && OL.lobbyCursor <= 3) olCycleSlot(OL.lobbyCursor, 1);
+    } else if (k === "arrowdown" || k === "s") {
+      if (OL.lobbyCursor >= 0 && OL.lobbyCursor <= 3) olCycleSlot(OL.lobbyCursor, -1);
+    } else if (k === "escape") { olDisconnect(); goTitle(); }
+    else if (e.key === " " || e.code === "Space" || e.key === "Enter") {
+      e.preventDefault();
+      if (OL.lobbyCursor === 5) { olDisconnect(); goTitle(); }
+      else if (OL.lobbyCursor >= 0 && OL.lobbyCursor <= 3) {
+        const humans = OL.players.filter(p => !p.isCpu);
+        const targetHuman = humans[OL.lobbyCursor];
+        if ((e.key === " " || e.code === "Space") && keyO && targetHuman && targetHuman.id === OL.myId) {
+          olSendToHost({ t: "skin", skin: "o" });
+          unlockAch("oe_shawshank");
+          OL.lobbyCursor = 4;
+          sound(880, 0.08);
+        } else if ((e.key === " " || e.code === "Space") && keyO && OL.isHost && !targetHuman) {
+          OL.cpuSlots[OL.lobbyCursor] = "o";
+          olSyncCpuPlayers();
+          sound(880, 0.08);
+        } else {
+          olCycleSlot(OL.lobbyCursor, 1);
+        }
+      } else if (OL.isHost) {
+        OL.phase = "mode_select";
+        OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+        olBroadcast({ t: "mode_select", mode: OL.olMode });
+        sound(660, 0.06);
+      }
+      else {
+        const me = OL.players.find(p => p.id === OL.myId);
+        olSendToHost({ t: "ready", v: me ? !me.ready : true });
+      }
+    }
+    return;
+  }
+  if (OL.phase === "mode_select") {
+    if (!OL.isHost) return;
+    if (k === "arrowleft" || k === "a") {
+      e.preventDefault();
+      OL.modeSelectCursor = OL.modeSelectCursor === 2 ? 0 : (OL.modeSelectCursor ^ 1);
+      sound(520, 0.04);
+    } else if (k === "arrowright" || k === "d") {
+      e.preventDefault();
+      OL.modeSelectCursor = OL.modeSelectCursor === 2 ? 1 : (OL.modeSelectCursor ^ 1);
+      sound(520, 0.04);
+    } else if (k === "arrowdown" || k === "s") {
+      e.preventDefault();
+      OL.modeSelectCursor = 2;
+      sound(520, 0.04);
+    } else if (k === "arrowup" || k === "w") {
+      e.preventDefault();
+      OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+      sound(520, 0.04);
+    } else if (k === "escape") {
+      OL.phase = "lobby";
+      olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+      sound(440, 0.05);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (OL.modeSelectCursor === 0) { OL.olMode = "survival"; olStartMatch(); }
+      else if (OL.modeSelectCursor === 1) { OL.olMode = "scoreattack"; olStartMatch(); }
+      else {
+        OL.phase = "lobby";
+        olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+        sound(440, 0.05);
+      }
+    }
+    return;
+  }
+  if (OL.phase === "quit_notice") {
+    if (e.key === " " || e.key === "Enter" || k === "escape") {
+      e.preventDefault();
+      OL.phase = "lobby";
+      OL.quitConfirmOpen = false;
+    }
+    return;
+  }
+  if (OL.phase === "result") {
+    if (OL.quitConfirmOpen) {
+      if (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d" || k === "arrowup" || k === "w" || k === "arrowdown" || k === "s") {
+        OL.quitConfirmCursor ^= 1; sound(520, 0.04);
+      } else if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (OL.quitConfirmCursor === 0) {
+          if (!OL.isHost) { OL.quitConfirmOpen = false; OL.phase = "lobby"; }
+          olSendToHost({ t: "vote", v: "quit" });
+        } else {
+          OL.quitConfirmOpen = false;
+        }
+      } else if (e.key === "Escape") { OL.quitConfirmOpen = false; }
+      return;
+    }
+    if (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d" || k === "arrowup" || k === "w" || k === "arrowdown" || k === "s") {
+      OL.resultCursor ^= 1; sound(520, 0.04);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (OL.resultCursor === 0) olSendToHost({ t: "vote", v: "rematch" });
+      else { OL.quitConfirmOpen = true; OL.quitConfirmCursor = 1; }
+    }
+    return;
+  }
+  if (OL.phase === "play") {
+    if (k === keyBinds.item) { e.preventDefault(); olSendToHost({ t: "useItem" }); }
+    else if (k === keyBinds.selfdestruct) { e.preventDefault(); olSendToHost({ t: "pressP" }); }
+  }
+});
+
+// ロビー画面上の各スロット・ボタンのクリック判定
+cv.addEventListener("pointerdown", e => {
+  if (!OL.active) return;
+  const r = cv.getBoundingClientRect();
+  const mx = (e.clientX - r.left) * (W / r.width);
+  const my = (e.clientY - r.top) * (H / r.height);
+  if (OL.phase === "mode_select") {
+    if (!OL.isHost) return;
+    if (mx >= W / 2 - 330 && mx <= W / 2 - 30 && my >= 140 && my <= 290) {
+      OL.modeSelectCursor = 0; OL.olMode = "survival"; olStartMatch(); return;
+    }
+    if (mx >= W / 2 + 30 && mx <= W / 2 + 330 && my >= 140 && my <= 290) {
+      OL.modeSelectCursor = 1; OL.olMode = "scoreattack"; olStartMatch(); return;
+    }
+    if (mx >= W / 2 - 110 && mx <= W / 2 + 110 && my >= 322 && my <= 362) {
+      OL.modeSelectCursor = 2;
+      OL.phase = "lobby";
+      olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+      sound(440, 0.05);
+      return;
+    }
+    return;
+  }
+  if (OL.phase !== "lobby") return;
+  const boxW = 240, gap = 20, boxH = 176;
+  const startX = W / 2 - (4 * boxW + 3 * gap) / 2;
+  for (let i = 0; i < 4; i++) {
+    const bx = startX + i * (boxW + gap), by = 110;
+    if (mx >= bx && mx <= bx + boxW && my >= by && my <= by + boxH) {
+      OL.lobbyCursor = i;
+      olCycleSlot(i, 1);
+      return;
+    }
+  }
+  if (mx >= W / 2 - 225 && mx <= W / 2 - 10 && my >= 312 && my <= 352) {
+    OL.lobbyCursor = 4;
+    if (OL.isHost) {
+      OL.phase = "mode_select";
+      OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+      olBroadcast({ t: "mode_select", mode: OL.olMode });
+      sound(660, 0.06);
+    } else {
+      const me = OL.players.find(p => p.id === OL.myId);
+      olSendToHost({ t: "ready", v: me ? !me.ready : true });
+    }
+    return;
+  }
+  if (mx >= W / 2 + 10 && mx <= W / 2 + 225 && my >= 312 && my <= 352) {
+    OL.lobbyCursor = 5;
+    olDisconnect();
+    goTitle();
+  }
+});
+
+// v2.2: シングルメニューのオンライン対戦クリック判定削除
+
+// メインループをオンライン対応でラップ
+const _origLoop = loop;
+loop = function(now) {
+  const dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (OL.active) {
+    olUpdate(dt);
+    olDraw();
+  } else {
+    update(dt);
+    drawFx();
+  }
+  requestAnimationFrame(loop);
+};
+
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
