@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v2.9.1</title>
+<title>板門店 シャトルラン v2.9.2</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2394,7 +2394,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.9.1", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.9.2", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3205,8 +3205,8 @@ function olUseItem(p) {
   }
 }
 function olHandlePressP(p) {
-  // スコアアタックで最後の1人が死んで凍結中でも、死亡者は「復活の兆し」を使える
-  const frozenRevive = OL.freeze && OL.olMode === "scoreattack" && !p.alive;
+  // 試合終了判定で凍結中（スコアアタック・サバイバル共通）でも、死亡者は「復活の兆し」を使える
+  const frozenRevive = OL.freeze && !p.alive;
   if (OL.phase === "play" && (!OL.freeze || frozenRevive)) {
     if (p.alive) {
       // 生存中のPキー：自決
@@ -3339,7 +3339,7 @@ function olUpdate(dt) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
         // 復活の兆しを持つ人間プレイヤーがいる間は、最大10秒だけ結果発表を待つ
-        const canRevHuman = isScore && OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed);
+        const canRevHuman = OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed);
         const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
         const waitRevive = canRevHuman && OL.freezeT < 10;
         if (waitRevive) OL.msg = "✨ 復活の兆し所持者はPキーで復活チャンス！(あと" + Math.ceil(10 - OL.freezeT) + "秒)";
