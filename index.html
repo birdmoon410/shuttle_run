@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v2.8.8</title>
+<title>板門店 シャトルラン v2.9.1</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -1318,6 +1318,13 @@ function playExplosion() {
 
 const bgmAudio = document.getElementById("bgm-audio");
 let bgmTimer = null, bgmStep = 0, bgmRate = 1.0;
+let reviveMusicLoop = false;
+(function () {
+  const ra0 = document.getElementById("revive-audio");
+  if (ra0) ra0.addEventListener("ended", () => {
+    if (reviveMusicLoop) { ra0.currentTime = 30; ra0.play().catch(() => {}); }
+  });
+})();
 const BGM_NOTES = {
   E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
   C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99,
@@ -1353,6 +1360,7 @@ function stopBgm() {
   const ra = document.getElementById("revive-audio");
   if (ra) { ra.pause(); ra.currentTime = 0; }
   if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  reviveMusicLoop = false;
 }
 function setBgmRate(rate) {
   if (bgmRate === rate) return;
@@ -1361,6 +1369,15 @@ function setBgmRate(rate) {
   if (bgmTimer) { clearInterval(bgmTimer); startBgmChipLoop(); }
 }
 function resumeBgmAfterRevive() {
+  // 大江裕で復活した場合は、復活後もrevive_musicを流し続ける（コンギョ/チップBGMには切り替えない）
+  if (playerSkin === "o" && !(typeof OL !== "undefined" && OL.active)) {
+    const ra = document.getElementById("revive-audio");
+    if (ra) {
+      if (ra.paused) { ra.currentTime = 30; ra.volume = 0.12; ra.muted = isMuted; ra.play().catch(() => {}); }
+      reviveMusicLoop = true;
+      return;
+    }
+  }
   const targetRate = (bgmRate > 1.0 ? bgmRate : 1.0) * 1.2;
   if (keyC) startBgmMp3();
   else startBgmChip();
@@ -2377,7 +2394,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.8.8", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.9.1", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2616,14 +2633,30 @@ function closeOnlineEntryModal() {
   const el = document.getElementById("online-entry-modal");
   if (el) el.classList.remove("open");
 }
+const OL_DISBAND_MSG = "ホストが退出したため、部屋を解散します";
 function olDisconnect() {
-  try {
-    OL.conns.forEach(c => c.close());
-    OL.conns.clear();
-    if (OL.hostConn) { OL.hostConn.close(); OL.hostConn = null; }
-    if (OL.peer) { OL.peer.destroy(); OL.peer = null; }
-  } catch (e) {}
-  OL.active = false;
+  const wasActive = OL.active;
+  const wasHost = OL.isHost;
+  const conns = Array.from(OL.conns.values());
+  const hostConn = OL.hostConn, peer = OL.peer;
+  OL.active = false; // 先に無効化して、自分側のcloseイベントで通知画面が出ないようにする
+  OL.conns.clear();
+  OL.hostConn = null; OL.peer = null;
+  const closeAll = () => {
+    try { conns.forEach(c => c.close()); } catch (e) {}
+    try { if (hostConn) hostConn.close(); } catch (e) {}
+    try { if (peer) peer.destroy(); } catch (e) {}
+  };
+  if (wasActive && wasHost && conns.length) {
+    // ホスト退出: 全ゲストに解散を通知（送信が届くよう少し待ってから切断）
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => conns.forEach(c => { try { if (c && c.open) c.send({ t: "disband", msg: OL_DISBAND_MSG }); } catch (e) {} }), i * 60);
+    }
+    setTimeout(closeAll, 600);
+  } else {
+    closeAll();
+  }
+  OL.disbanded = false;
   OL.phase = "none";
   OL.players = [];
   OL.cutin = null;
@@ -2730,9 +2763,13 @@ function olJoinRoom() {
     });
     conn.on("data", data => olHandleGuestMsg(data));
     conn.on("close", () => {
-      if (OL.active) {
+      if (OL.active && !OL.disbanded) {
+        // ホストがタブを閉じた等で接続が切れた場合も解散扱い
+        stopBgm();
+        OL.disbanded = true;
+        OL.quitConfirmOpen = false;
         OL.phase = "quit_notice";
-        OL.quitNoticeMsg = "ホストとの接続が切断されました。";
+        OL.quitNoticeMsg = OL_DISBAND_MSG;
       }
     });
   });
@@ -2940,6 +2977,16 @@ function olDrawAudioHint() {
 }
 function olHandleGuestMsg(msg) {
   if (!msg || !msg.t) return;
+  if (OL.disbanded) return; // 解散後は他のメッセージで画面が戻らないようにする
+  if (msg.t === "disband") {
+    stopBgm();
+    OL.disbanded = true;
+    OL.quitConfirmOpen = false;
+    OL.cutin = null;
+    OL.phase = "quit_notice";
+    OL.quitNoticeMsg = msg.msg || OL_DISBAND_MSG;
+    return;
+  }
   if (msg.t === "lobby") {
     OL.olMode = msg.mode || "survival";
     if (Array.isArray(msg.cpuSlots)) OL.cpuSlots = msg.cpuSlots.slice(0, 4);
@@ -2963,7 +3010,8 @@ function olHandleGuestMsg(msg) {
     OL.lastInput = null;
     if (Array.isArray(msg.players)) olApplyRoster(msg.players);
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-    if (keyC) startBgmMp3(); else startBgmChip();
+    OL.bgmMp3 = !!msg.mp3; // ゲスト自身のCキーではなくホストの選択に従う
+    if (OL.bgmMp3) startBgmMp3(); else startBgmChip();
   } else if (msg.t === "state") {
     if (OL.lastStateN === undefined) OL.lastStateN = -1;
     if (msg.n !== undefined) { if (msg.n <= OL.lastStateN) return; OL.lastStateN = msg.n; } // 古い状態は捨てる
@@ -3063,8 +3111,9 @@ function olStartMatch() {
     p.face = 1;
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  if (keyC) startBgmMp3(); else startBgmChip();
-  olBroadcast({ t: "start", players: OL.players.map(olPublicLobbyPlayer) });
+  OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員コンギョBGM
+  if (OL.bgmMp3) startBgmMp3(); else startBgmChip();
+  olBroadcast({ t: "start", mp3: OL.bgmMp3, players: OL.players.map(olPublicLobbyPlayer) });
 }
 function olKillPlayer(p, reason, type, force) {
   if (!p.alive || (!force && OL.globalInvT > 0)) return;
@@ -3156,7 +3205,9 @@ function olUseItem(p) {
   }
 }
 function olHandlePressP(p) {
-  if (OL.phase === "play" && !OL.freeze) {
+  // スコアアタックで最後の1人が死んで凍結中でも、死亡者は「復活の兆し」を使える
+  const frozenRevive = OL.freeze && OL.olMode === "scoreattack" && !p.alive;
+  if (OL.phase === "play" && (!OL.freeze || frozenRevive)) {
     if (p.alive) {
       // 生存中のPキー：自決
       p.hasReviveOmen = p.hasReviveOmen; // もし持っていたら死亡後に使える
@@ -3287,7 +3338,12 @@ function olUpdate(dt) {
       if (OL.freezeT >= 2.6) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
-        if (isScore ? (alive.length === 0) : (alive.length <= 1)) {
+        // 復活の兆しを持つ人間プレイヤーがいる間は、最大10秒だけ結果発表を待つ
+        const canRevHuman = isScore && OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed);
+        const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
+        const waitRevive = canRevHuman && OL.freezeT < 10;
+        if (waitRevive) OL.msg = "✨ 復活の兆し所持者はPキーで復活チャンス！(あと" + Math.ceil(10 - OL.freezeT) + "秒)";
+        if (!waitRevive && !dyingNow && (isScore ? (alive.length === 0) : (alive.length <= 1))) {
           OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
           OL.phase = "result";
           OL.resultCutinT = 0;
@@ -4266,6 +4322,7 @@ addEventListener("keydown", e => {
   if (OL.phase === "quit_notice") {
     if (e.key === " " || e.key === "Enter" || k === "escape") {
       e.preventDefault();
+      if (OL.disbanded) { olDisconnect(); goTitle(); return; }
       OL.phase = "lobby";
       OL.quitConfirmOpen = false;
     }
@@ -4307,6 +4364,10 @@ cv.addEventListener("pointerdown", e => {
   const r = cv.getBoundingClientRect();
   const mx = (e.clientX - r.left) * (W / r.width);
   const my = (e.clientY - r.top) * (H / r.height);
+  if (OL.phase === "quit_notice" && OL.disbanded) {
+    if (mx >= W / 2 - 90 && mx <= W / 2 + 90 && my >= H / 2 + 24 && my <= H / 2 + 68) { olDisconnect(); goTitle(); }
+    return;
+  }
   if (OL.phase === "mode_select") {
     if (!OL.isHost) return;
     if (mx >= W / 2 - 330 && mx <= W / 2 - 30 && my >= 140 && my <= 290) {
@@ -4349,6 +4410,13 @@ cv.addEventListener("pointerdown", e => {
     OL.lobbyCursor = 5;
     olDisconnect();
     goTitle();
+  }
+});
+
+// ホストがタブを閉じた/リロードした場合も、ゲストへ解散を通知する
+addEventListener("pagehide", () => {
+  if (OL.active && OL.isHost) {
+    OL.conns.forEach(c => { try { if (c && c.open) c.send({ t: "disband", msg: OL_DISBAND_MSG }); } catch (e) {} });
   }
 });
 
