@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.0.1</title>
+<title>板門店 シャトルラン v3.1</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -147,6 +147,7 @@
 <p>方向キー: 移動　Space: アイテム使用　F: 全画面</p>
 
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
+<audio id="bgm-audio2" loop preload="none"></audio>
 <audio id="caught-audio" preload="auto">
   <source src="first_song">
   <source src="first_song.mp3" type="audio/mpeg">
@@ -915,6 +916,7 @@ const RANK_MAX = 5;
 let gameMode = "normal";
 const MODE_LIST = ["normal", "noitem", "endless"];
 let titleView = "root";
+setTimeout(() => { try { bgmPreload(bgmChoice); } catch (e) {} }, 0);
 let rootCursor = 0;
 const ROOT_MENU_RECTS = [
   { idx: 0, x: W / 2 - 440, y: 185, w: 205, h: 110, label: "シングル脱北", sub: "1人プレイ・記録" },
@@ -958,10 +960,12 @@ const TITLE_MENU_RECTS = {
     { s: "s",         x: W / 2 + 182, y: 210, w: 128, h: 28 }
   ],
   items: [
-    { idx: 2, x: W / 2 - 110, y: 256, w: 220, h: 36, label: "▶ スタート" },
-    { idx: 3, x: W / 2 - 224, y: 304, w: 218, h: 32, label: "🏆 ランキング (R)" },
-    { idx: 4, x: W / 2 + 6,   y: 304, w: 218, h: 32, label: "← もどる" }
-  ]
+    { idx: 2, x: W / 2 - 110, y: 300, w: 220, h: 36, label: "▶ スタート" },
+    { idx: 3, x: W / 2 - 224, y: 346, w: 218, h: 32, label: "🏆 ランキング (R)" },
+    { idx: 4, x: W / 2 + 6,   y: 346, w: 218, h: 32, label: "← もどる" }
+  ],
+  // BGM選択（キャラ選択の下）: 左右の矢印で次/前の曲へ
+  bgm: { prev: { x: W / 2 - 210, y: 264, w: 44, h: 28 }, name: { x: W / 2 - 162, y: 264, w: 324, h: 28 }, next: { x: W / 2 + 166, y: 264, w: 44, h: 28 } }
 };
 let rankTab = "normal";
 let lastRankEntry = null;
@@ -1081,7 +1085,7 @@ document.getElementById("set-wipe-btn").addEventListener("click", () => {
 let isMuted = false;
 function toggleMute() {
   isMuted = !isMuted;
-  ["bgm-audio", "caught-audio", "revive-audio"].forEach(id => {
+  ["bgm-audio", "bgm-audio2", "caught-audio", "revive-audio"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.muted = isMuted;
   });
@@ -1319,6 +1323,32 @@ function playExplosion() {
 const bgmAudio = document.getElementById("bgm-audio");
 let bgmTimer = null, bgmStep = 0, bgmRate = 1.0;
 let reviveMusicLoop = false;
+// 選べるBGM（0=デフォルト＝チップ版コンギョ）。Cキーを押しながら開始した時は、選択に関わらずCキー曲(mp3のコンギョ)に固定
+const BGM_TRACKS = [
+  { name: "コンギョ (デフォルト)", src: null, vol: 0 },
+  { name: "シャイニングスター", src: "shining_star.mp3", vol: 0.031 },
+  { name: "シノビ合戦", src: "シノビ合戦.mp3", vol: 0.049 },
+  { name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 }
+];
+const BGM_CHOICE_KEY = "shuttle_bgm_choice_v1";
+let bgmChoice = 0;
+try { const v0 = parseInt(localStorage.getItem(BGM_CHOICE_KEY), 10); if (v0 >= 0 && v0 < BGM_TRACKS.length) bgmChoice = v0; } catch (e) {}
+const bgmAudio2 = document.getElementById("bgm-audio2");
+function bgmPreload(i) {
+  const t = BGM_TRACKS[i];
+  if (!t || !t.src || !bgmAudio2) return;
+  if (bgmAudio2.dataset.track !== String(i)) {
+    bgmAudio2.dataset.track = String(i);
+    bgmAudio2.src = t.src;
+    bgmAudio2.preload = "auto";
+    try { bgmAudio2.load(); } catch (e) {}
+  }
+}
+function bgmSetChoice(i) {
+  bgmChoice = (i + BGM_TRACKS.length) % BGM_TRACKS.length;
+  try { localStorage.setItem(BGM_CHOICE_KEY, String(bgmChoice)); } catch (e) {}
+  bgmPreload(bgmChoice);
+}
 (function () {
   const ra0 = document.getElementById("revive-audio");
   if (ra0) ra0.addEventListener("ended", () => {
@@ -1355,6 +1385,7 @@ function playBgmTone(freq, dur, type, vol) {
 }
 function stopBgm() {
   if (bgmAudio) { bgmAudio.pause(); bgmAudio.currentTime = 0; }
+  if (bgmAudio2) { bgmAudio2.pause(); try { bgmAudio2.currentTime = 0; } catch (e) {} }
   const ca = document.getElementById("caught-audio");
   if (ca) { ca.pause(); ca.currentTime = 0; }
   const ra = document.getElementById("revive-audio");
@@ -1366,6 +1397,7 @@ function setBgmRate(rate) {
   if (bgmRate === rate) return;
   bgmRate = rate;
   if (bgmAudio) bgmAudio.playbackRate = rate;
+  if (bgmAudio2) bgmAudio2.playbackRate = rate;
   if (bgmTimer) { clearInterval(bgmTimer); startBgmChipLoop(); }
 }
 function resumeBgmAfterRevive() {
@@ -1379,8 +1411,8 @@ function resumeBgmAfterRevive() {
     }
   }
   const targetRate = (bgmRate > 1.0 ? bgmRate : 1.0) * 1.2;
-  if (keyC) startBgmMp3();
-  else startBgmChip();
+  if (typeof OL !== "undefined" && OL.active) { if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx || 0); }
+  else startBgmByChoice();
   setBgmRate(targetRate);
 }
 function startBgmChipLoop() {
@@ -1400,6 +1432,23 @@ function startBgmMp3() {
     bgmAudio.currentTime = 0; bgmAudio.playbackRate = 1.0; bgmAudio.volume = 0.04; bgmAudio.muted = isMuted;
     bgmAudio.play().catch(() => {});
   }
+}
+function startBgmTrack(i) {
+  const t = BGM_TRACKS[i];
+  if (!t || !t.src || !bgmAudio2) { startBgmChip(); return; }
+  stopBgm();
+  bgmRate = 1.0;
+  bgmPreload(i);
+  try { bgmAudio2.currentTime = 0; } catch (e) {}
+  bgmAudio2.playbackRate = 1.0; bgmAudio2.volume = t.vol; bgmAudio2.muted = isMuted;
+  bgmAudio2.play().catch(() => {});
+}
+// idx: 0=チップ版コンギョ, 1以上=mp3曲
+function startBgmIdx(i) { if (i > 0) startBgmTrack(i); else startBgmChip(); }
+// シングル用: Cキー押下中は選択に関わらずCキー曲を流す
+function startBgmByChoice() {
+  if (keyC) startBgmMp3();
+  else startBgmIdx(bgmChoice);
 }
 function startBgmChip() {
   stopBgm();
@@ -1681,7 +1730,7 @@ function drawDog(d) {
 function start() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   closeRankModal();
-  if (keyC) startBgmMp3(); else startBgmChip();
+  startBgmByChoice();
   if (keyO && keyY) { playerSkin = "s"; altGuard = true; }
   else if (keyO) { playerSkin = "o"; altGuard = false; unlockAch("oe_shawshank"); }
   else { playerSkin = (selectedSkin === "s" && !isSecretSkinUnlocked()) ? "boy" : selectedSkin; altGuard = false; }
@@ -1801,8 +1850,8 @@ addEventListener("keydown", e => {
       return;
     }
     if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
-    if (k === "arrowup" || k === "w") { e.preventDefault(); const upMap = { 0: 3, 1: 0, 2: 1, 3: 2, 4: 2 }; titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2; sound(520, 0.04); return; }
-    if (k === "arrowdown" || k === "s") { e.preventDefault(); const downMap = { 0: 1, 1: 2, 2: 3, 3: 0, 4: 0 }; titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2; sound(520, 0.04); return; }
+    if (k === "arrowup" || k === "w") { e.preventDefault(); const upMap = { 0: 3, 1: 0, 5: 1, 2: 5, 3: 2, 4: 2 }; titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2; sound(520, 0.04); return; }
+    if (k === "arrowdown" || k === "s") { e.preventDefault(); const downMap = { 0: 1, 1: 5, 5: 2, 2: 3, 3: 0, 4: 0 }; titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2; sound(520, 0.04); return; }
     if (titleCursor === 0 && (k === "arrowleft" || k === "a")) { e.preventDefault(); setMode(MODE_LIST[(MODE_LIST.indexOf(gameMode) + 2) % 3]); sound(660, 0.05); return; }
     if (titleCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); setMode(MODE_LIST[(MODE_LIST.indexOf(gameMode) + 1) % 3]); sound(660, 0.05); return; }
     if (titleCursor === 1 && (k === "arrowleft" || k === "a")) {
@@ -1817,12 +1866,14 @@ addEventListener("keydown", e => {
       selectedSkin = avail[(Math.max(0, avail.indexOf(selectedSkin)) + 1) % avail.length];
       sound(660, 0.05); return;
     }
+    if (titleCursor === 5 && (k === "arrowleft" || k === "a")) { e.preventDefault(); bgmSetChoice(bgmChoice - 1); sound(660, 0.05); return; }
+    if (titleCursor === 5 && (k === "arrowright" || k === "d")) { e.preventDefault(); bgmSetChoice(bgmChoice + 1); sound(660, 0.05); return; }
     if ((k === "arrowleft" || k === "a" || k === "arrowright" || k === "d") && (titleCursor === 3 || titleCursor === 4)) {
       e.preventDefault(); titleCursor = titleCursor === 3 ? 4 : 3; sound(520, 0.04); return;
     }
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2) start();
+      if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2 || titleCursor === 5) start();
       else if (titleCursor === 3) openRankModal(gameMode);
       else if (titleCursor === 4) { titleView = "root"; sound(440, 0.05); }
       return;
@@ -1908,6 +1959,13 @@ cv.addEventListener("pointerdown", e => {
       titleCursor = 1;
       if (sb.s === "s" && !isSecretSkinUnlocked()) { sound(220, 0.08); return; }
       selectedSkin = sb.s; sound(660, 0.05); return;
+    }
+  }
+  for (const key of ["prev", "name", "next"]) {
+    const bb = TITLE_MENU_RECTS.bgm[key];
+    if (mx >= bb.x && mx <= bb.x + bb.w && my >= bb.y && my <= bb.y + bb.h) {
+      titleCursor = 5;
+      bgmSetChoice(bgmChoice + (key === "prev" ? -1 : 1)); sound(660, 0.05); return;
     }
   }
   for (const it of TITLE_MENU_RECTS.items) {
@@ -2394,7 +2452,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.0.1", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.1", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2431,6 +2489,25 @@ function draw() {
       } else {
         g.fillStyle = active ? "#fff" : "#ccc"; g.font = "bold 13px monospace"; g.fillText(SKIN_LABEL[sb.s], sb.x + sb.w / 2, sb.y + 19);
       }
+    }
+    {
+      const bm = TITLE_MENU_RECTS.bgm, bf = titleCursor === 5;
+      g.textAlign = "center";
+      g.fillStyle = bf ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace";
+      g.fillText(bf ? "▶ BGM選択 (A/D で切替)" : "BGM選択", W / 2, 257);
+      for (const key of ["prev", "next"]) {
+        const bb = bm[key];
+        g.fillStyle = "#252c3d"; g.strokeStyle = bf ? "#ffe04a" : "#556"; g.lineWidth = bf ? 3 : 2;
+        g.fillRect(bb.x, bb.y, bb.w, bb.h); g.strokeRect(bb.x, bb.y, bb.w, bb.h);
+        g.fillStyle = "#ddd"; g.font = "bold 16px monospace"; g.fillText(key === "prev" ? "◀" : "▶", bb.x + bb.w / 2, bb.y + 20);
+      }
+      g.fillStyle = "#2b6cb0"; g.strokeStyle = bf ? "#ffe04a" : "#63b3ed"; g.lineWidth = bf ? 3 : 2;
+      g.fillRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h); g.strokeRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h);
+      g.fillStyle = "#fff"; g.font = "bold 14px monospace";
+      g.fillText("♪ " + BGM_TRACKS[bgmChoice].name + "  (" + (bgmChoice + 1) + "/" + BGM_TRACKS.length + ")", bm.name.x + bm.name.w / 2, bm.name.y + 19);
+      g.textAlign = "left"; g.fillStyle = "#8b97b3"; g.font = "11px monospace";
+      g.fillText("Cキーを押しながら開始すると、選択に関わらずCキー曲", bm.next.x + bm.next.w + 14, bm.name.y + 18);
+      g.textAlign = "center";
     }
     for (const it of TITLE_MENU_RECTS.items) {
       const focused = titleCursor === it.idx;
@@ -3038,7 +3115,8 @@ function olHandleGuestMsg(msg) {
     if (Array.isArray(msg.players)) olApplyRoster(msg.players);
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
     OL.bgmMp3 = !!msg.mp3; // ゲスト自身のCキーではなくホストの選択に従う
-    if (OL.bgmMp3) startBgmMp3(); else startBgmChip();
+    OL.bgmIdx = (msg.bgm | 0) % BGM_TRACKS.length;
+    if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
   } else if (msg.t === "state") {
     if (OL.lastStateN === undefined) OL.lastStateN = -1;
     if (msg.n !== undefined) { if (msg.n <= OL.lastStateN) return; OL.lastStateN = msg.n; } // 古い状態は捨てる
@@ -3138,9 +3216,10 @@ function olStartMatch() {
     p.face = 1;
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員コンギョBGM
-  if (OL.bgmMp3) startBgmMp3(); else startBgmChip();
-  olBroadcast({ t: "start", mp3: OL.bgmMp3, players: OL.players.map(olPublicLobbyPlayer) });
+  OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員Cキー曲（選択曲より優先）
+  OL.bgmIdx = (Math.random() * BGM_TRACKS.length) | 0; // それ以外は選べる4曲からランダム（全員同じ曲）
+  if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
+  olBroadcast({ t: "start", mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
 function olKillPlayer(p, reason, type, force) {
   if (!p.alive || (!force && OL.globalInvT > 0)) return;
@@ -3371,10 +3450,7 @@ function olUpdate(dt) {
           }
         }
       }
-      // 復活の兆しを使える猶予は、凍結してからの2.6秒間
-      if (OL.freezeT < 2.6 && OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed)) {
-        OL.msg = "✨ 復活の兆し所持者はPキーで復活！(あと" + Math.ceil(2.6 - OL.freezeT) + "秒)";
-      }
+      // 復活の兆しを使える猶予は、凍結してからの2.6秒間（カウントダウン表示なし）
       if (OL.freezeT >= 2.6) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
