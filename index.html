@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v2.9.2</title>
+<title>板門店 シャトルラン v3.0</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -304,7 +304,7 @@ const ACH_DEFS = [
   { id: "re_escape_man",  icon: "🌠", title: "Re.エスケープマン",      desc: "通常プレイのクリアタイムが1分15秒を下回る" },
   { id: "hiragana_esc",   icon: "💨", title: "えすけぇぷまん",         desc: "ノーアイテムのクリアタイムが1分30秒を下回る" },
   { id: "endless_15",     icon: "🏃", title: "限界突破",               desc: "エンドレスモードで20回以上達成する" },
-  { id: "endless_100",    icon: "💯", title: "どうやってここまで？",   desc: "エンドレスモードで100回以上達成する" },
+  { id: "endless_100",    icon: "💯", title: "どうやってここまで？",   desc: "エンドレスモードで50回以上達成する" },
   // VS脱北 実績
   { id: "vs_first_play",  category: "vs", icon: "🌐", title: "みんなで脱北",       desc: "VS脱北で対戦を1回プレイする" },
   { id: "vs_first_win",   category: "vs", icon: "🏆", title: "国境の覇者",         desc: "VS脱北で初めて勝利する" },
@@ -1427,7 +1427,7 @@ function addChaser() { return { chaser: true, x: W * (0.3 + Math.random() * 0.4)
 function addShooter() {
   const top = st.shooters.filter(h => h.y < H / 2).length, bot = st.shooters.length - top;
   const up = top === bot ? Math.random() < 0.5 : top < bot;
-  const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 170));
+  const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 260));
   st.shooters.push({ x, y: up ? 128 : H - 18, t: -st.shooters.length * 0.7, aim: null, flash: 0 });
 }
 function spawnItem() {
@@ -1535,7 +1535,7 @@ function endGame(m, type, solo) {
   if (type === "mine" || type === "shot") unlockAch("mine_blast");
   if (type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
   if (gameMode === "endless" && st.laps >= 20) unlockAch("endless_15");
-  if (gameMode === "endless" && st.laps >= 100) unlockAch("endless_100");
+  if (gameMode === "endless" && st.laps >= 50) unlockAch("endless_100");
   st.mode = "dying";
   st.newRank = (st.laps > 0 || st.elapsed >= 1) ? addRecord(gameMode, st.laps, st.elapsed, false) : 0;
   st.msg = m;
@@ -2394,7 +2394,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.9.2", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.0", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2975,6 +2975,20 @@ function olDrawAudioHint() {
   g.fillText("🔇 ブラウザが音をブロック中: 画面をクリックするかキーを押すと音が出ます", W / 2, H - 15);
   g.restore();
 }
+// 狙撃兵の出現位置：人数の少ない側に、同じ側の既存の狙撃兵から十分離して配置する
+function olNewShooter() {
+  const top = OL.shooters.filter(h => h.y < H / 2).length, bot = OL.shooters.length - top;
+  const up = top === bot ? Math.random() < 0.5 : top < bot;
+  const same = OL.shooters.filter(h => (h.y < H / 2) === up);
+  let bestX = 220 + Math.random() * (W - 440), bestD = -1;
+  for (let i = 0; i < 60; i++) {
+    const x = 220 + Math.random() * (W - 440);
+    const d = same.length ? Math.min(...same.map(h => Math.abs(h.x - x))) : 9999;
+    if (d > 260) { bestX = x; break; }
+    if (d > bestD) { bestD = d; bestX = x; }
+  }
+  return { x: bestX, y: up ? 128 : H - 18, t: -1, aim: null, flash: 0 };
+}
 function olHandleGuestMsg(msg) {
   if (!msg || !msg.t) return;
   if (OL.disbanded) return; // 解散後は他のメッセージで画面が戻らないようにする
@@ -3146,11 +3160,19 @@ function olGetScoreWinnerId() {
   const sorted = OL.players.slice().sort((a, b) => ((b.laps || 0) - (a.laps || 0)) || ((b.deathT || 0) - (a.deathT || 0)));
   return sorted.length ? sorted[0].id : null;
 }
+// スコアアタック: 生存者が1人だけで、その人の回数が他の全員より多ければ決着
+function olScoreLeadEnds() {
+  if (OL.olMode !== "scoreattack" || OL.players.length < 2) return false;
+  const alive = OL.players.filter(p => p.alive);
+  if (alive.length !== 1) return false;
+  const top = alive[0].laps || 0;
+  return OL.players.every(p => p === alive[0] || (p.laps || 0) < top);
+}
 function olCheckSurvivalEnd() {
   if (OL.phase !== "play" && OL.phase !== "reviving") return;
   const alive = OL.players.filter(p => p.alive);
   const isScore = OL.olMode === "scoreattack";
-  const shouldEnd = isScore ? (alive.length === 0) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
+  const shouldEnd = isScore ? (alive.length === 0 || olScoreLeadEnds()) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
   if (shouldEnd) {
     OL.freeze = true;
     const dying = OL.players.some(p => !p.alive && p.deathAnimActive);
@@ -3343,7 +3365,7 @@ function olUpdate(dt) {
         const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
         const waitRevive = canRevHuman && OL.freezeT < 10;
         if (waitRevive) OL.msg = "✨ 復活の兆し所持者はPキーで復活チャンス！(あと" + Math.ceil(10 - OL.freezeT) + "秒)";
-        if (!waitRevive && !dyingNow && (isScore ? (alive.length === 0) : (alive.length <= 1))) {
+        if (!waitRevive && !dyingNow && (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1))) {
           OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
           OL.phase = "result";
           OL.resultCutinT = 0;
@@ -3377,7 +3399,7 @@ function olUpdate(dt) {
         }
       }
       if (cycle >= 3 && OL.shooters.length < 6) {
-        OL.shooters.push({ x: 220 + Math.random() * (W - 440), y: Math.random() < 0.5 ? 128 : H - 18, t: -1, aim: null, flash: 0 });
+        OL.shooters.push(olNewShooter());
       }
       if (cycle === 5 && OL.soldiers.length < 2) {
         OL.soldiers.push({ chaser: true, x: W * 0.5, y: Math.random() < 0.5 ? F.y0 : F.y1, grace: 1.5 });
@@ -3418,6 +3440,7 @@ function olUpdate(dt) {
         p.scoreTimer = 10.0;
         sound(880, 0.12);
         olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.12 });
+        if (olScoreLeadEnds()) olCheckSurvivalEnd();
       }
       const sp = SPEED * (p.speedT > 0 ? 1.6 : 1);
       let dx = 0, dy = 0;
@@ -3566,20 +3589,20 @@ function olUpdate(dt) {
           const nx = dx / d, ny = dy / d;
           let bounced = false;
           if (a.shieldT > 0) {
-            b.kbvx = nx * 560;
-            b.kbvy = ny * 460;
+            b.kbvx = nx * 1100;
+            b.kbvy = ny * 900;
             const kbb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
-            b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 12));
-            b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 10));
+            b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 22));
+            b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 18));
             bounced = true;
             olAwardVsAch(a.id, "vs_boyo");
           }
           if (b.shieldT > 0) {
-            a.kbvx = -nx * 560;
-            a.kbvy = -ny * 460;
+            a.kbvx = -nx * 1100;
+            a.kbvy = -ny * 900;
             const kba = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
-            a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 12));
-            a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 10));
+            a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 22));
+            a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 18));
             bounced = true;
             olAwardVsAch(b.id, "vs_boyo");
           }
@@ -4242,6 +4265,7 @@ addEventListener("keydown", e => {
     if (st.mode === "title" && k === "n") { openOnlineEntryModal(); return; }
     return;
   }
+  if (k === "m" && !e.repeat) { toggleMute(); return; } // マルチプレイ中もMでミュート切替
   if (OL.phase === "lobby") {
     const order = [0, 1, 2, 3, 4, 5];
     if (k === "arrowleft" || k === "a") {
@@ -4431,6 +4455,8 @@ loop = function(now) {
     olUpdate(dt);
     olDraw();
     olDrawAudioHint();
+    g.save(); g.textAlign = "right"; g.textBaseline = "alphabetic"; g.font = "bold 13px monospace"; g.fillStyle = isMuted ? "#f66" : "#9fe6b8";
+    g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6); g.restore();
   } else {
     update(dt);
     drawFx();
