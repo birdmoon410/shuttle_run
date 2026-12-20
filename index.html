@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v2.8.6</title>
+<title>板門店 シャトルラン v2.8.7</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -376,7 +376,7 @@ function plateSpec(id) { return PLATE_COLORS.find(c => c.id === id) || PLATE_COL
 function olSanitizePlateColor(id) { const sp = PLATE_COLORS.find(c => c.id === id); return (sp && isPlateColorUnlocked(sp)) ? id : DEFAULT_PLATE; }
 function olSanitizeFav(f) { return FAV_ALL.includes(f) ? f : ""; }
 function olSanitizeName(n) { return Array.from(String(n == null ? "" : n).replace(/[\s\u3000]/g, "").trim()).slice(0, 8).join(""); }
-function favSpriteH(sk) { return (sk === "s") ? 76 : ((sk === "young" || sk === "tori2" || sk === "tori1") ? 52 : (sk === "o" ? 58 : 50)); }
+function favSpriteH(sk) { return (sk === "s") ? 96 : ((sk === "young" || sk === "tori2" || sk === "tori1") ? 52 : (sk === "o" ? 58 : 50)); }
 const PLATE_CHAR_LABEL = { young: "幼少期", tori2: "放火魔", tori1: "経営者" };
 const TORI_UNLOCK_MAP = {
   1: { key: "tori1", label: "経営者", ach: "ceo_revive",       quote: "「人生の花をどこで咲かせるか」" },
@@ -430,7 +430,7 @@ function drawNamePlate(cx, y, w, h, o) {
   g.strokeStyle = "rgba(255,255,255,.55)"; g.lineWidth = 1.5;
   g.beginPath(); g.roundRect(x, y, w, h, 8); g.stroke();
   g.restore();
-  if (o.fav) { const isToriChar = (o.fav === "young" || o.fav === "tori2" || o.fav === "tori1"); olDrawSkinAt(x + w * 0.81, isToriChar ? (y + h - 1) : (y + h - 3), o.fav, 1, 0, false, (isToriChar ? (h - 3) : (h - 8)) / favSpriteH(o.fav)); }
+  if (o.fav) { const isToriChar = (o.fav === "young" || o.fav === "tori2" || o.fav === "tori1"), h0 = favSpriteH(o.fav); let sc = (isToriChar ? (h - 3) : (h - 8)) / h0; const fImg = o.fav === "s" ? altImgS : (o.fav === "o" ? altImgO : (plateCharImgs[o.fav] || null)); if (fImg && fImg.complete && fImg.naturalWidth > 0 && fImg.naturalHeight > 0) sc = Math.min(sc, (w * 0.34) / (h0 * (fImg.naturalWidth / fImg.naturalHeight))); olDrawSkinAt(x + w * 0.81, isToriChar ? (y + h - 1) : (y + h - 3), o.fav, 1, 0, false, sc); }
   const title = o.title || "", name = o.name || "";
   g.save();
   g.textBaseline = "middle"; g.textAlign = "left"; g.lineJoin = "round";
@@ -497,7 +497,7 @@ function paintFavCanvases(root) {
     const img = sk === "s" ? altImgS : (sk === "o" ? altImgO : (plateCharImgs[sk] || null));
     if (img && !img.complete) { img.addEventListener("load", () => paintFavCanvases(root), { once: true }); return; }
     const prev = g; g = c2;
-    try { const sc = (sk === "young" || sk === "tori2" || sk === "tori1") ? ((cvs.height - 4) / favSpriteH(sk)) : ((cvs.height - 8) / favSpriteH(sk)); olDrawSkinAt(cvs.width / 2, cvs.height - 2, sk, 1, 0, false, sc); }
+    try { const h0 = favSpriteH(sk); let sc = (sk === "young" || sk === "tori2" || sk === "tori1") ? ((cvs.height - 4) / h0) : ((cvs.height - 8) / h0); if (img && img.naturalWidth > 0 && img.naturalHeight > 0) sc = Math.min(sc, (cvs.width - 4) / (h0 * (img.naturalWidth / img.naturalHeight))); olDrawSkinAt(cvs.width / 2, cvs.height - 2, sk, 1, 0, false, sc); }
     finally { g = prev; }
   });
 }
@@ -2377,7 +2377,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.8.6", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.8.7", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
