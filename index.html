@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.2</title>
+<title>板門店 シャトルラン v3.2.1</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -1821,6 +1821,8 @@ let cComboN = 0;
 function unlockKonggyo() {
   if (achState.unlocked["konggyo_song"]) { flashToast("🎵 隠し曲「コンギョ」は解禁済みです", 2500); return; }
   unlockAch("konggyo_song");
+  ensureAudio();
+  playFanfare(); // 隠し曲解禁のファンファーレ
   flashToast("🎖 実績解除: 🎵 攻撃戦だ　隠し曲「コンギョ」を解禁！BGM選択で選べます", 4500);
 }
 addEventListener("keydown", e => {
@@ -2517,7 +2519,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.2", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.2.1", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
