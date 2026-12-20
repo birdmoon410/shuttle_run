@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.2.1</title>
+<title>板門店 シャトルラン v3.3</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -116,6 +116,15 @@
   .set-row:last-child { border-bottom:none; }
   .key-btn { min-width:110px; font-weight:bold; }
   .key-btn.waiting { background:#d97706; border-color:#ffe04a; color:#fff; }
+  #credits-modal { display:none; position:fixed; inset:0; background:#000; z-index:26; align-items:center; justify-content:center; overflow:hidden; font-family:monospace; color:#fff; text-align:center; }
+  #credits-modal.open { display:flex; }
+  #credits-roll { animation:creditsroll 36s linear forwards; padding:0 16px; }
+  @keyframes creditsroll { from { transform:translateY(75vh); } to { transform:translateY(0); } }
+  .cr-title { font-size:24px; letter-spacing:.3em; color:#ffd84a; margin-bottom:34px; }
+  .cr-row { margin:16px 0; }
+  .cr-role { display:block; font-size:13px; color:#9aa8c7; margin-bottom:3px; }
+  .cr-name { font-size:19px; font-weight:bold; }
+  #credits-close { position:absolute; right:14px; bottom:12px; }
   #ach-toast {
     position:fixed; top:16px; left:50%; transform:translateX(-50%);
     background:rgba(20,40,28,.95); border:2px solid #4eff8a; color:#fff;
@@ -148,6 +157,7 @@
 
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
 <audio id="bgm-audio2" loop preload="none"></audio>
+<audio id="credits-audio" preload="none"></audio>
 <audio id="caught-audio" preload="auto">
   <source src="first_song">
   <source src="first_song.mp3" type="audio/mpeg">
@@ -159,6 +169,22 @@
   <source src="revive_song.mp3.mp3" type="audio/mpeg">
 </audio>
 <div id="ach-toast"></div>
+<div id="credits-modal">
+  <div id="credits-roll">
+    <div class="cr-title">スタッフクレジット</div>
+    <div class="cr-row"><span class="cr-role">企画</span><span class="cr-name">日本国憲法</span></div>
+    <div class="cr-row"><span class="cr-role">責任</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">プログラム</span><span class="cr-name">Claude Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">制作・演出</span><span class="cr-name">Claude Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">偉そうに指示した人</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">写真提供</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">撮影</span><span class="cr-name">木村匠吾 とりしゅーの姉</span></div>
+    <div class="cr-row"><span class="cr-role">音楽</span><span class="cr-name">魔王魂 OpenTracks 音楽の卵 他</span></div>
+    <div class="cr-row"><span class="cr-role">協力</span><span class="cr-name">サクラナイツ班 りひたゆ班 ゲーム部の皆さん</span></div>
+    <div class="cr-row"><span class="cr-role">Special Thanks</span><span class="cr-name">せいた</span></div>
+  </div>
+  <button id="credits-close">閉じる (Esc)</button>
+</div>
 <div id="set-modal">
   <div id="set-box">
     <h2>⚙ 設定</h2>
@@ -185,6 +211,13 @@
       <div class="set-row">
         <span>ランキング・実績・隠しキャラ等を消去</span>
         <button id="set-wipe-btn" class="danger">全データを削除</button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <h3>🎬 スタッフクレジット</h3>
+      <div class="set-row">
+        <span>制作スタッフを見る</span>
+        <button id="set-credits-btn">スタッフクレジット</button>
       </div>
     </div>
     <div class="rank-actions" style="justify-content:flex-end;">
@@ -287,6 +320,8 @@ const ACH_DEFS = [
   { id: "item_50",        icon: "🧰", title: "アイテムプレイヤー",     desc: "アイテム累計使用回数50回" },
   { id: "item_5",         icon: "🎒", title: "アイテムマスター",       desc: "アイテム累計使用回数100回" },
   { id: "konggyo_song",  icon: "🎵", title: "攻撃戦だ",               desc: "隠し曲「コンギョ」を解禁する", hidden: true },
+  { id: "soviet_song",   icon: "🚩", title: "社会主義者",             desc: "隠し曲「ソ連国歌」を解禁する", hidden: true },
+  { id: "credits_open",  icon: "🎼", title: "威風堂々",               desc: "スタッフクレジットを開く", hidden: true },
   { id: "staff_credit",   icon: "🎬", title: "スタッフクレジット",     desc: "隠しキャラを使用可能にする" },
   { id: "childhood_revive", icon: "🧒", title: "少年の日の思い出", desc: "復活チャンスで「幼少期」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "young" },
   { id: "arsonist_revive",  icon: "🔥", title: "これから毎日家を焼こうぜ？", desc: "復活チャンスで「放火魔」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "tori2" },
@@ -388,6 +423,7 @@ function isPlateColorUnlocked(spec) {
   return true;
 }
 function plateSpec(id) { return PLATE_COLORS.find(c => c.id === id) || PLATE_COLORS[0]; }
+function olNormPlateColor(id) { return PLATE_COLORS.some(c => c.id === id) ? id : DEFAULT_PLATE; } // 他プレイヤーの名札色: 自分が未解禁でもそのまま表示
 function olSanitizePlateColor(id) { const sp = PLATE_COLORS.find(c => c.id === id); return (sp && isPlateColorUnlocked(sp)) ? id : DEFAULT_PLATE; }
 function olSanitizeFav(f) { return FAV_ALL.includes(f) ? f : ""; }
 function olSanitizeName(n) { return Array.from(String(n == null ? "" : n).replace(/[\s\u3000]/g, "").trim()).slice(0, 8).join(""); }
@@ -1048,6 +1084,26 @@ function toggleSetModal() {
   else openSetModal();
 }
 document.getElementById("set-close").addEventListener("click", closeSetModal);
+// スタッフクレジット（表示中は威風堂々を流す）
+function openCredits() {
+  const m = document.getElementById("credits-modal"), roll = document.getElementById("credits-roll"), ca = document.getElementById("credits-audio");
+  roll.style.animation = "none"; void roll.offsetWidth; roll.style.animation = "";
+  m.classList.add("open");
+  unlockAch("credits_open");
+  if (ca) {
+    if (!ca.getAttribute("src")) ca.src = "威風堂々.mp3";
+    try { ca.currentTime = 0; } catch (e) {}
+    ca.volume = 0.09; ca.muted = isMuted;
+    ca.play().catch(() => {});
+  }
+}
+function closeCredits() {
+  const ca = document.getElementById("credits-audio");
+  if (ca) { ca.pause(); try { ca.currentTime = 0; } catch (e) {} }
+  document.getElementById("credits-modal").classList.remove("open");
+}
+document.getElementById("set-credits-btn").addEventListener("click", openCredits);
+document.getElementById("credits-close").addEventListener("click", closeCredits);
 document.getElementById("set-modal").addEventListener("click", e => {
   if (e.target.id === "set-modal") closeSetModal();
 });
@@ -1103,7 +1159,7 @@ document.getElementById("set-wipe-btn").addEventListener("click", () => {
 let isMuted = false;
 function toggleMute() {
   isMuted = !isMuted;
-  ["bgm-audio", "bgm-audio2", "caught-audio", "revive-audio"].forEach(id => {
+  ["bgm-audio", "bgm-audio2", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.muted = isMuted;
   });
@@ -1346,14 +1402,19 @@ const BGM_TRACKS = [
   { id: "default", name: "脱北者たち", src: null, vol: 0 },
   { id: "shining", name: "シャイニングスター", src: "shining_star.mp3", vol: 0.031 },
   { id: "shinobi", name: "シノビ合戦", src: "シノビ合戦.mp3", vol: 0.049 },
-  { id: "senka", name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 }
+  { id: "senka", name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 },
+  { id: "orchestra", name: "orchestral mission", src: "orchestral_mission.mp3", vol: 0.028 },
+  { id: "tengoku", name: "天国と地獄", src: "天国と地獄.mp3", vol: 0.055 },
+  { id: "soviet", name: "ソ連国歌", src: "secret2.mp3", vol: 0.022, secret: true, ach: "soviet_song" } // 隠し曲: U,S,S,Rで解禁
 ];
+const BGM_POOL_N = 6; // ランダム/マルチ抽選の対象は隠し曲を除いた先頭6曲
 const BGM_SECRET_ID = "konggyo"; // 隠し曲(mp3版コンギョ)。実績「攻撃戦だ」で解禁
 const BGM_CHOICE_KEY = "shuttle_bgm_choice_v2";
 function bgmKonggyoUnlocked() { return !!(achState && achState.unlocked && achState.unlocked["konggyo_song"]); }
 function bgmMenuList() {
-  const l = BGM_TRACKS.map(t => ({ id: t.id, name: t.name }));
+  const l = BGM_TRACKS.filter(t => !t.secret).map(t => ({ id: t.id, name: t.name }));
   if (bgmKonggyoUnlocked()) l.push({ id: BGM_SECRET_ID, name: "コンギョ" });
+  BGM_TRACKS.filter(t => t.secret && achState.unlocked[t.ach]).forEach(t => l.push({ id: t.id, name: t.name }));
   l.push({ id: "random", name: "ランダム" });
   return l;
 }
@@ -1367,7 +1428,7 @@ try {
 function bgmValidChoice() {
   if (bgmChoice === "random") return "random";
   if (bgmChoice === BGM_SECRET_ID) return bgmKonggyoUnlocked() ? bgmChoice : "default";
-  return BGM_TRACKS.some(t => t.id === bgmChoice) ? bgmChoice : "default";
+  return BGM_TRACKS.some(t => t.id === bgmChoice && (!t.secret || achState.unlocked[t.ach])) ? bgmChoice : "default";
 }
 function bgmChoiceIdx() { const i = BGM_TRACKS.findIndex(t => t.id === bgmValidChoice()); return i < 0 ? 0 : i; }
 const bgmAudio2 = document.getElementById("bgm-audio2");
@@ -1489,7 +1550,7 @@ function startBgmIdx(i) { if (i < 0) startBgmMp3(); else if (i > 0) startBgmTrac
 function startBgmByChoice(reroll) {
   if (reroll) {
     const c = bgmValidChoice();
-    bgmResolved = c === "random" ? ((Math.random() * BGM_TRACKS.length) | 0) : (c === BGM_SECRET_ID ? -1 : BGM_TRACKS.findIndex(t => t.id === c));
+    bgmResolved = c === "random" ? ((Math.random() * BGM_POOL_N) | 0) : (c === BGM_SECRET_ID ? -1 : BGM_TRACKS.findIndex(t => t.id === c));
   }
   if (keyC) startBgmMp3();
   else startBgmIdx(bgmResolved);
@@ -1818,23 +1879,38 @@ function isTypingInInput(e) {
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el.isContentEditable;
 }
 let cComboN = 0;
-function unlockKonggyo() {
-  if (achState.unlocked["konggyo_song"]) { flashToast("🎵 隠し曲「コンギョ」は解禁済みです", 2500); return; }
-  unlockAch("konggyo_song");
+function unlockSecretSong(achId, icon, achTitle, songName) {
+  if (achState.unlocked[achId]) { flashToast("🎵 隠し曲「" + songName + "」は解禁済みです", 2500); return; }
+  unlockAch(achId);
   ensureAudio();
   playFanfare(); // 隠し曲解禁のファンファーレ
-  flashToast("🎖 実績解除: 🎵 攻撃戦だ　隠し曲「コンギョ」を解禁！BGM選択で選べます", 4500);
+  flashToast("🎖 実績解除: " + icon + " " + achTitle + "　隠し曲「" + songName + "」を解禁！BGM選択で選べます", 4500);
 }
+function unlockKonggyo() { unlockSecretSong("konggyo_song", "🎵", "攻撃戦だ", "コンギョ"); }
+function unlockSovietSong() { unlockSecretSong("soviet_song", "🚩", "社会主義者", "ソ連国歌"); }
+let ussrBuf = "";
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
+  if (document.getElementById("credits-modal").classList.contains("open")) {
+    if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCredits(); }
+    return;
+  }
   // シングルのモード選択画面でCキーを5回連続で押すと隠し曲を解禁
   if (!e.repeat) {
-    const anyModalOpen = ["set-modal", "ach-modal", "rank-modal", "online-entry-modal"].some(id => { const el = document.getElementById(id); return el && el.classList.contains("open"); });
-    if (k === "c" && !e.ctrlKey && !e.metaKey && !e.altKey && st.mode === "title" && titleView === "single" && !OL.active && !anyModalOpen) {
+    const anyModalOpen = ["set-modal", "ach-modal", "rank-modal", "online-entry-modal", "credits-modal"].some(id => { const el = document.getElementById(id); return el && el.classList.contains("open"); });
+    const onSel = !e.ctrlKey && !e.metaKey && !e.altKey && st.mode === "title" && titleView === "single" && !OL.active && !anyModalOpen;
+    if (onSel && k === "c") {
       cComboN++;
       if (cComboN >= 5) { cComboN = 0; unlockKonggyo(); }
     } else {
       cComboN = 0;
+    }
+    // U,S,S,Rの順で「ソ連国歌」解禁（Rでランキングが開かないよう、成立時はここで処理を終える）
+    if (onSel && k.length === 1) {
+      ussrBuf = (ussrBuf + k).slice(-4);
+      if (ussrBuf === "ussr") { ussrBuf = ""; unlockSovietSong(); e.preventDefault(); return; }
+    } else if (!onSel) {
+      ussrBuf = "";
     }
   }
   if (k === "c") keyC = true;
@@ -1965,7 +2041,7 @@ addEventListener("keydown", e => {
     if (e.key === "3") { setMode("endless"); return; }
   }
   if (k === keyBinds.selfdestruct && st.mode === "dying" && st.anim && !st.jiketsuUsed &&
-      (st.anim.type === "caught" || (playerSkin === "o" && st.revived && st.anim.type === "mine"))) {
+      (st.anim.type === "caught" || (st.anim.type === "mine" && (!st.anim.solo || (playerSkin === "o" && st.revived))))) {
     st.jiketsuUsed = true; st.jiketsuFromMine = (st.anim.type === "mine"); st.mode = "jiketsu_cutin"; st.jiketsuT = 0;
     st.jiketsuToriIdx = (playerSkin === "s") ? pickToriCutinIdx() : 0;
     const rq = Math.random();
@@ -2519,7 +2595,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.2.1", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.3", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2947,7 +3023,7 @@ function olHandleHostMsg(fromId, msg) {
     if (OL.players.some(p => p.id === fromId)) return;
     const p = olMakePlayerObj(fromId, olSanitizeName(msg.name), msg.skin);
     p.title = olSanitizeTitle(msg.title);
-    p.pc = olSanitizePlateColor(msg.pc);
+    p.pc = olNormPlateColor(msg.pc);
     p.pf = olSanitizeFav(msg.pf);
     OL.players.push(p);
     olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) });
@@ -3304,7 +3380,7 @@ function olStartMatch() {
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員Cキー曲（選択曲より優先）
-  OL.bgmIdx = (Math.random() * BGM_TRACKS.length) | 0; // それ以外は選べる4曲からランダム（全員同じ曲）
+  OL.bgmIdx = (Math.random() * BGM_POOL_N) | 0; // それ以外は選べる曲(隠し曲除く)からランダム（全員同じ曲）
   if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
   olBroadcast({ t: "start", mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
@@ -3965,7 +4041,7 @@ function olDraw() {
         olDrawSkinAt(bx + boxW / 2, by + 94, p.skin, 1, 0, false, 0.9);
         drawNamePlate(bx + boxW / 2, by + 100, boxW - 16, 46, {
           name: p.name, title: p.isCpu ? "" : olSanitizeTitle(p.title),
-          color: p.isCpu ? "silver" : olSanitizePlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
+          color: p.isCpu ? "silver" : olNormPlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
         });
         g.fillStyle = p.isCpu ? "#63b3ed" : (p.ready ? "#4eff8a" : "#aaa"); g.textAlign = "center"; g.font = "bold 14px monospace";
         g.fillText((p.skin === "o" ? "大江裕" : (SKIN_LABEL[p.skin] || p.skin)) + (p.id === OL.myId ? " (あなた)" : (p.isCpu ? " [CPU]" : "")), bx + boxW / 2, by + 164);
@@ -4147,7 +4223,7 @@ function olDraw() {
       }
       drawNamePlate(px, py + 8, 184, 42, {
         name: p.name, title: p.isCpu ? "" : olSanitizeTitle(p.title),
-        color: p.isCpu ? "silver" : olSanitizePlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
+        color: p.isCpu ? "silver" : olNormPlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
       });
       const ty = 16;
       g.textAlign = "center";
