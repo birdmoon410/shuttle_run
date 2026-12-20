@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.0</title>
+<title>板門店 シャトルラン v3.0.1</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2394,7 +2394,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.0", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.0.1", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2989,6 +2989,19 @@ function olNewShooter() {
   }
   return { x: bestX, y: up ? 128 : H - 18, t: -1, aim: null, flash: 0 };
 }
+function olCopyRoomCode() {
+  const code = OL.roomCode || "";
+  if (!code) return;
+  const done = () => flashToast("📋 部屋コード " + code + " をコピーしました", 2000);
+  const fb = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done();
+    } catch (e) { flashToast("コピーできませんでした。部屋コード: " + code, 3500); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fb); else fb();
+}
 function olHandleGuestMsg(msg) {
   if (!msg || !msg.t) return;
   if (OL.disbanded) return; // 解散後は他のメッセージで画面が戻らないようにする
@@ -3141,6 +3154,7 @@ function olKillPlayer(p, reason, type, force) {
   p.deathAnimActive = true;
   p.deathAnimT = 0;
   p.speedT = 0; p.shieldT = 0; p.stunT = 0; p.stunnedBy = null; p.scoreTimer = 0;
+  p.flashBlindT = 0; // 閃光を受けている最中に死んでも、白画面が残らないようにする
   if (type === "mine" || type === "shot") {
     playExplosion();
     olBroadcast({ t: "sfx", kind: "boom" });
@@ -3357,15 +3371,15 @@ function olUpdate(dt) {
           }
         }
       }
+      // 復活の兆しを使える猶予は、凍結してからの2.6秒間
+      if (OL.freezeT < 2.6 && OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed)) {
+        OL.msg = "✨ 復活の兆し所持者はPキーで復活！(あと" + Math.ceil(2.6 - OL.freezeT) + "秒)";
+      }
       if (OL.freezeT >= 2.6) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
-        // 復活の兆しを持つ人間プレイヤーがいる間は、最大10秒だけ結果発表を待つ
-        const canRevHuman = OL.players.some(p => !p.alive && !p.isCpu && p.hasReviveOmen && !p.reviveUsed);
         const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
-        const waitRevive = canRevHuman && OL.freezeT < 10;
-        if (waitRevive) OL.msg = "✨ 復活の兆し所持者はPキーで復活チャンス！(あと" + Math.ceil(10 - OL.freezeT) + "秒)";
-        if (!waitRevive && !dyingNow && (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1))) {
+        if (!dyingNow && (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1))) {
           OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
           OL.phase = "result";
           OL.resultCutinT = 0;
@@ -3761,6 +3775,12 @@ function olDraw() {
     g.fillText("🌐 オンライン対戦ロビー (部屋コード: " + OL.roomCode + ")", W / 2, 54);
     g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
     g.fillText("参加メンバーを決めて次へ進んでください", W / 2, 86);
+    // 部屋コードのコピーボタン（クリック or Ctrl+C）
+    g.fillStyle = "#24406b"; g.fillRect(W - 196, 24, 180, 36);
+    g.strokeStyle = "#63b3ed"; g.lineWidth = 2; g.strokeRect(W - 196, 24, 180, 36);
+    g.fillStyle = "#fff"; g.font = "bold 14px monospace"; g.textAlign = "center";
+    g.fillText("📋 コードをコピー", W - 106, 47);
+    g.textAlign = "center";
 
     // 参加プレイヤー一覧（スマブラ風：常に4枠固定、各枠ごとに個別CPU設定）
     const boxW = 240, gap = 20, boxH = 176;
@@ -4203,7 +4223,7 @@ function olDraw() {
     g.fillStyle = "#fff"; g.font = "bold 64px monospace"; g.textAlign = "center";
     g.fillText(Math.ceil(OL.cd), W / 2, H / 2);
   }
-  if (me && me.flashBlindT > 0) {
+  if (me && me.alive && me.flashBlindT > 0) {
     g.fillStyle = "rgba(255,255,255," + Math.min(0.95, me.flashBlindT) + ")";
     g.fillRect(0, 0, W, H);
   }
@@ -4247,6 +4267,23 @@ function olDraw() {
 document.getElementById("ol-create-btn").addEventListener("click", olCreateRoom);
 document.getElementById("ol-join-btn").addEventListener("click", olJoinRoom);
 document.getElementById("ol-close-btn").addEventListener("click", closeOnlineEntryModal);
+(function () {
+  const inp = document.getElementById("ol-code-input");
+  if (!inp) return;
+  const norm = t => (t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  // 貼り付け: 空白や記号を除いて大文字化して入力
+  inp.addEventListener("paste", e => {
+    const t = norm((e.clipboardData || window.clipboardData).getData("text"));
+    e.preventDefault();
+    const st0 = inp.selectionStart, en0 = inp.selectionEnd, v = inp.value;
+    inp.value = (v.slice(0, st0) + t + v.slice(en0)).slice(0, inp.maxLength);
+  });
+  inp.addEventListener("input", () => { const n = norm(inp.value); if (n !== inp.value) inp.value = n; });
+  // Enterで参加
+  inp.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); olJoinRoom(); }
+  });
+})();
 document.getElementById("online-entry-modal").addEventListener("click", e => {
   if (e.target.id === "online-entry-modal") closeOnlineEntryModal();
 });
@@ -4266,6 +4303,7 @@ addEventListener("keydown", e => {
     return;
   }
   if (k === "m" && !e.repeat) { toggleMute(); return; } // マルチプレイ中もMでミュート切替
+  if (OL.phase === "lobby" && (e.ctrlKey || e.metaKey) && k === "c") { olCopyRoomCode(); return; }
   if (OL.phase === "lobby") {
     const order = [0, 1, 2, 3, 4, 5];
     if (k === "arrowleft" || k === "a") {
@@ -4388,6 +4426,7 @@ cv.addEventListener("pointerdown", e => {
   const r = cv.getBoundingClientRect();
   const mx = (e.clientX - r.left) * (W / r.width);
   const my = (e.clientY - r.top) * (H / r.height);
+  if (OL.phase === "lobby" && mx >= W - 196 && mx <= W - 16 && my >= 24 && my <= 60) { olCopyRoomCode(); return; }
   if (OL.phase === "quit_notice" && OL.disbanded) {
     if (mx >= W / 2 - 90 && mx <= W / 2 + 90 && my >= H / 2 + 24 && my <= H / 2 + 68) { olDisconnect(); goTitle(); }
     return;
