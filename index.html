@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v2.8.7</title>
+<title>板門店 シャトルラン v3.4</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -116,6 +116,15 @@
   .set-row:last-child { border-bottom:none; }
   .key-btn { min-width:110px; font-weight:bold; }
   .key-btn.waiting { background:#d97706; border-color:#ffe04a; color:#fff; }
+  #credits-modal { display:none; position:fixed; inset:0; background:#000; z-index:26; align-items:center; justify-content:center; overflow:hidden; font-family:monospace; color:#fff; text-align:center; }
+  #credits-modal.open { display:flex; }
+  #credits-roll { animation:creditsroll 36s linear forwards; padding:0 16px; }
+  @keyframes creditsroll { from { transform:translateY(75vh); } to { transform:translateY(0); } }
+  .cr-title { font-size:24px; letter-spacing:.3em; color:#ffd84a; margin-bottom:34px; }
+  .cr-row { margin:16px 0; }
+  .cr-role { display:block; font-size:13px; color:#9aa8c7; margin-bottom:3px; }
+  .cr-name { font-size:19px; font-weight:bold; }
+  #credits-close { position:absolute; right:14px; bottom:12px; }
   #ach-toast {
     position:fixed; top:16px; left:50%; transform:translateX(-50%);
     background:rgba(20,40,28,.95); border:2px solid #4eff8a; color:#fff;
@@ -147,6 +156,8 @@
 <p>方向キー: 移動　Space: アイテム使用　F: 全画面</p>
 
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
+<audio id="bgm-audio2" loop preload="none"></audio>
+<audio id="credits-audio" preload="none"></audio>
 <audio id="caught-audio" preload="auto">
   <source src="first_song">
   <source src="first_song.mp3" type="audio/mpeg">
@@ -158,6 +169,22 @@
   <source src="revive_song.mp3.mp3" type="audio/mpeg">
 </audio>
 <div id="ach-toast"></div>
+<div id="credits-modal">
+  <div id="credits-roll">
+    <div class="cr-title">スタッフクレジット</div>
+    <div class="cr-row"><span class="cr-role">企画</span><span class="cr-name">日本国憲法</span></div>
+    <div class="cr-row"><span class="cr-role">責任</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">プログラム</span><span class="cr-name">Claude Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">制作・演出</span><span class="cr-name">Claude Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">偉そうに指示した人</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">写真提供</span><span class="cr-name">とりしゅー</span></div>
+    <div class="cr-row"><span class="cr-role">撮影</span><span class="cr-name">木村匠吾 とりしゅーの姉</span></div>
+    <div class="cr-row"><span class="cr-role">音楽</span><span class="cr-name">魔王魂 OpenTracks 音楽の卵 他</span></div>
+    <div class="cr-row"><span class="cr-role">協力</span><span class="cr-name">サクラナイツ班 りひたゆ班 ゲーム部の皆さん</span></div>
+    <div class="cr-row"><span class="cr-role">Special Thanks</span><span class="cr-name">せいた</span></div>
+  </div>
+  <button id="credits-close">閉じる (Esc)</button>
+</div>
 <div id="set-modal">
   <div id="set-box">
     <h2>⚙ 設定</h2>
@@ -184,6 +211,13 @@
       <div class="set-row">
         <span>ランキング・実績・隠しキャラ等を消去</span>
         <button id="set-wipe-btn" class="danger">全データを削除</button>
+      </div>
+    </div>
+    <div class="set-sec">
+      <h3>🎬 スタッフクレジット</h3>
+      <div class="set-row">
+        <span>制作スタッフを見る</span>
+        <button id="set-credits-btn">スタッフクレジット</button>
       </div>
     </div>
     <div class="rank-actions" style="justify-content:flex-end;">
@@ -277,17 +311,23 @@ const ACH_DEFS = [
   { id: "kita_no_kuni_kara", icon: "❄", title: "北の国から", desc: "初めてこのゲームにアクセスする" },
   { id: "first_clear",    icon: "🎉", title: "初めての脱北",           desc: "いずれかのモードで脱北成功する" },
   { id: "clear_10",       icon: "🔟", title: "10回目の脱北者",         desc: "累計10回クリアする" },
+  { id: "starting_over",  icon: "🔁", title: "Starting Over",          desc: "累計30回クリアする" },
   { id: "dog_bite",       icon: "🐕", title: "飼い犬に手をかまれる",   desc: "軍用犬に噛まれてゲームオーバーになる" },
   { id: "mine_blast",     icon: "💥", title: "爆散！",                 desc: "地雷または狙撃で吹き飛ぶ" },
   { id: "speed_star",     icon: "🏎", title: "スピードスター",         desc: "加速だけを使ってクリアする" },
   { id: "noitem_clr",     icon: "🔥", title: "ストイック脱北",         desc: "ノーアイテムモードをクリアする" },
+  { id: "goodbye_gloomy", icon: "🌧", title: "グッバイ・マイ・グルーミーデイズ", desc: "ノーアイテムモードで累計5回クリアする" },
   { id: "item_50",        icon: "🧰", title: "アイテムプレイヤー",     desc: "アイテム累計使用回数50回" },
-  { id: "item_5",         icon: "🎒", title: "アイテムマスター",       desc: "アイテムを累計100回使用する" },
+  { id: "item_5",         icon: "🎒", title: "アイテムマスター",       desc: "アイテム累計使用回数100回" },
+  { id: "konggyo_song",  icon: "🎵", title: "攻撃戦だ",               desc: "隠し曲「コンギョ」を解禁する", hidden: true },
+  { id: "soviet_song",   icon: "🚩", title: "社会主義者",             desc: "隠し曲「ソ連国歌」を解禁する", hidden: true },
+  { id: "credits_open",  icon: "🎼", title: "威風堂々",               desc: "スタッフクレジットを開く", hidden: true },
   { id: "staff_credit",   icon: "🎬", title: "スタッフクレジット",     desc: "隠しキャラを使用可能にする" },
   { id: "childhood_revive", icon: "🧒", title: "少年の日の思い出", desc: "復活チャンスで「幼少期」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "young" },
   { id: "arsonist_revive",  icon: "🔥", title: "これから毎日家を焼こうぜ？", desc: "復活チャンスで「放火魔」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "tori2" },
   { id: "ceo_revive",       icon: "💼", title: "人生の花をどこで咲かせるか", desc: "復活チャンスで「経営者」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "tori1" },
   { id: "shibari_play",   icon: "⛓", title: "縛りプレイ",             desc: "通常モードでノーアイテムクリアを達成する" },
+  { id: "mikan",          icon: "🧩", title: "未完",                   desc: "通常モードで19/20回で死亡する" },
   { id: "nissy",          icon: "🌈", title: "にっしー",               desc: "加速・防弾・閃光全ての効果を重ね掛けする", hint: "ヒント：サポートアイテムを...?" },
   { id: "leader_clear",   icon: "🫡", title: "お前が脱北！？",         desc: "総書記長でクリアする" },
   { id: "fusei_kakurei",  icon: "⏰", title: "風声鶴唳",               desc: "0回で時間切れになる" },
@@ -304,21 +344,35 @@ const ACH_DEFS = [
   { id: "re_escape_man",  icon: "🌠", title: "Re.エスケープマン",      desc: "通常プレイのクリアタイムが1分15秒を下回る" },
   { id: "hiragana_esc",   icon: "💨", title: "えすけぇぷまん",         desc: "ノーアイテムのクリアタイムが1分30秒を下回る" },
   { id: "endless_15",     icon: "🏃", title: "限界突破",               desc: "エンドレスモードで20回以上達成する" },
-  { id: "endless_100",    icon: "💯", title: "どうやってここまで？",   desc: "エンドレスモードで100回以上達成する" },
+  { id: "endless_100",    icon: "💯", title: "どうやってここまで？",   desc: "エンドレスモードで50回以上達成する" },
   // VS脱北 実績
   { id: "vs_first_play",  category: "vs", icon: "🌐", title: "みんなで脱北",       desc: "VS脱北で対戦を1回プレイする" },
+  { id: "vs_play_10",     category: "vs", icon: "🏠", title: "帰るべき場所",       desc: "VS脱北で対戦を10回プレイする" },
+  { id: "vs_play_50",     category: "vs", icon: "🚪", title: "I wanna be there",   desc: "VS脱北で対戦を50回プレイする" },
+  { id: "vs_play_100",    category: "vs", icon: "🌏", title: "ユートピア",         desc: "VS脱北で対戦を100回プレイする" },
   { id: "vs_first_win",   category: "vs", icon: "🏆", title: "国境の覇者",         desc: "VS脱北で初めて勝利する" },
+  { id: "vs_draw",        category: "vs", icon: "✌", title: "じゃんけんしよか",     desc: "いずれかのモードで引き分けになる" },
+  { id: "vs_lose_3",      category: "vs", icon: "📚", title: "お勉強しといてよ",   desc: "VS対戦で3回連続1位を逃す" },
   { id: "vs_win_streak_3",category: "vs", icon: "😏", title: "ヤツもにっこり",     desc: "VS脱北で3連勝を達成する" },
   { id: "vs_win_5",       category: "vs", icon: "👑", title: "脱北王",             desc: "VS脱北で累計5回勝利する" },
   { id: "vs_surv_win",    category: "vs", icon: "🔥", title: "ラストサバイバー",   desc: "サバイバルモードで勝利する" },
+  { id: "vs_immortal",     category: "vs", icon: "🥋", title: "不死身の訓練",       desc: "サバイバルモードで1分以上生存する" },
+  { id: "vs_surv_win_10", category: "vs", icon: "🌅", title: "慈愛への旅路",       desc: "サバイバルモードで累計10回勝利する" },
+  { id: "vs_surv_win_30", category: "vs", icon: "🛤", title: "終わりなき旅",       desc: "サバイバルモードで累計30回勝利する" },
   { id: "vs_score_win",   category: "vs", icon: "⚡", title: "クラスの英雄",       desc: "スコアアタックモードで勝利する" },
+  { id: "vs_score_win_10",category: "vs", icon: "🌉", title: "栄光の架け橋",       desc: "スコアアタックモードで累計10回勝利する" },
+  { id: "vs_score_win_30",category: "vs", icon: "🌍", title: "innocent world",     desc: "スコアアタックモードで累計30回勝利する" },
   { id: "vs_black_phone", category: "vs", icon: "☎", title: "黒電話",             desc: "プレイヤー名を「金正恩」にしてVS脱北をプレイする", hidden: true },
   { id: "vs_torishu_win", category: "vs", icon: "🎯", title: "悲願達成",           desc: "とりしゅーで勝利する" },
+  { id: "vs_singles",      category: "vs", icon: "👫", title: "SINGLES",            desc: "2人のみで対戦する" },
+  { id: "vs_score_peace",  category: "vs", icon: "☮", title: "ピースサイン",       desc: "スコアアタックで10回以上達成する" },
   { id: "vs_score_10",    category: "vs", icon: "🏃", title: "いったりきたり",     desc: "スコアアタックで20回以上達成する" },
   { id: "vs_boyo",        category: "vs", icon: "🛡", title: "ぼよんぼよーん",     desc: "防弾状態で相手に当たる" },
   { id: "vs_otori",       category: "vs", icon: "🪤", title: "おとり大作戦",       desc: "閃光でスタンした相手が敵に捕まって脱落する" },
+  { id: "vs_mottai",      category: "vs", icon: "👵", title: "もったいないばあさん", desc: "アイテムを持った状態で死亡する" },
   { id: "vs_omen_get",    category: "vs", icon: "🔮", title: "復活の兆し",         desc: "VS脱北で「復活の兆し」を入手する" },
-  { id: "vs_revive_ok",   category: "vs", icon: "✨", title: "不屈の脱北者",       desc: "VS脱北で復活チャンスに成功する" }
+  { id: "vs_revive_ok",   category: "vs", icon: "✨", title: "不屈の脱北者",       desc: "VS脱北で復活チャンスに成功する" },
+  { id: "vs_revive_ng",   category: "vs", icon: "😞", title: "卑屈の脱北者",       desc: "VS脱北で復活チャンスに失敗する" }
 ];
 const DEFAULT_PLATE = "forest";
 const NORMAL_CLEAR_PLATE_ID = "goldm";
@@ -353,7 +407,7 @@ const PLATE_COLORS = [
 const FAV_ALL = ["boy", "girl", "leader", "announcer", "s", "o", "young", "tori2", "tori1"];
 let defaultNameSuffix = String((Math.random() * 90 + 10) | 0);
 function freshAch() {
-  return { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0, equipped: null,
+  return { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0, noitemClears: 0, vsPlays: 0, vsSurvWins: 0, vsScoreWins: 0, vsLoseStreak: 0, equipped: null,
            playerName: "", plateColor: DEFAULT_PLATE, favChar: "", favOe: false, unlockedPlateChars: {}, unlockedPlates: {} };
 }
 function isGoldmPlateUnlocked() {
@@ -373,6 +427,7 @@ function isPlateColorUnlocked(spec) {
   return true;
 }
 function plateSpec(id) { return PLATE_COLORS.find(c => c.id === id) || PLATE_COLORS[0]; }
+function olNormPlateColor(id) { return PLATE_COLORS.some(c => c.id === id) ? id : DEFAULT_PLATE; } // 他プレイヤーの名札色: 自分が未解禁でもそのまま表示
 function olSanitizePlateColor(id) { const sp = PLATE_COLORS.find(c => c.id === id); return (sp && isPlateColorUnlocked(sp)) ? id : DEFAULT_PLATE; }
 function olSanitizeFav(f) { return FAV_ALL.includes(f) ? f : ""; }
 function olSanitizeName(n) { return Array.from(String(n == null ? "" : n).replace(/[\s\u3000]/g, "").trim()).slice(0, 8).join(""); }
@@ -726,6 +781,11 @@ function loadAch() {
         clearedSkins: p.clearedSkins || {},
         vsWins: p.vsWins || 0,
         vsWinStreak: p.vsWinStreak || 0,
+        noitemClears: p.noitemClears || 0,
+        vsPlays: p.vsPlays || 0,
+        vsSurvWins: p.vsSurvWins || 0,
+        vsScoreWins: p.vsScoreWins || 0,
+        vsLoseStreak: p.vsLoseStreak || 0,
         equipped: p.equipped || null,
         playerName: typeof p.playerName === "string" ? p.playerName : "",
         plateColor: p.plateColor || DEFAULT_PLATE,
@@ -915,6 +975,7 @@ const RANK_MAX = 5;
 let gameMode = "normal";
 const MODE_LIST = ["normal", "noitem", "endless"];
 let titleView = "root";
+setTimeout(() => { try { bgmPreload(bgmChoiceIdx()); } catch (e) {} }, 0);
 let rootCursor = 0;
 const ROOT_MENU_RECTS = [
   { idx: 0, x: W / 2 - 440, y: 185, w: 205, h: 110, label: "シングル脱北", sub: "1人プレイ・記録" },
@@ -958,10 +1019,12 @@ const TITLE_MENU_RECTS = {
     { s: "s",         x: W / 2 + 182, y: 210, w: 128, h: 28 }
   ],
   items: [
-    { idx: 2, x: W / 2 - 110, y: 256, w: 220, h: 36, label: "▶ スタート" },
-    { idx: 3, x: W / 2 - 224, y: 304, w: 218, h: 32, label: "🏆 ランキング (R)" },
-    { idx: 4, x: W / 2 + 6,   y: 304, w: 218, h: 32, label: "← もどる" }
-  ]
+    { idx: 2, x: W / 2 - 110, y: 300, w: 220, h: 36, label: "▶ スタート" },
+    { idx: 3, x: W / 2 - 224, y: 346, w: 218, h: 32, label: "🏆 ランキング (R)" },
+    { idx: 4, x: W / 2 + 6,   y: 346, w: 218, h: 32, label: "← もどる" }
+  ],
+  // BGM選択（キャラ選択の下）: 左右の矢印で次/前の曲へ
+  bgm: { prev: { x: W / 2 - 210, y: 264, w: 44, h: 28 }, name: { x: W / 2 - 162, y: 264, w: 324, h: 28 }, next: { x: W / 2 + 166, y: 264, w: 44, h: 28 } }
 };
 let rankTab = "normal";
 let lastRankEntry = null;
@@ -1026,6 +1089,26 @@ function toggleSetModal() {
   else openSetModal();
 }
 document.getElementById("set-close").addEventListener("click", closeSetModal);
+// スタッフクレジット（表示中は威風堂々を流す）
+function openCredits() {
+  const m = document.getElementById("credits-modal"), roll = document.getElementById("credits-roll"), ca = document.getElementById("credits-audio");
+  roll.style.animation = "none"; void roll.offsetWidth; roll.style.animation = "";
+  m.classList.add("open");
+  unlockAch("credits_open");
+  if (ca) {
+    if (!ca.getAttribute("src")) ca.src = "威風堂々.mp3";
+    try { ca.currentTime = 0; } catch (e) {}
+    ca.volume = 0.09; ca.muted = isMuted;
+    ca.play().catch(() => {});
+  }
+}
+function closeCredits() {
+  const ca = document.getElementById("credits-audio");
+  if (ca) { ca.pause(); try { ca.currentTime = 0; } catch (e) {} }
+  document.getElementById("credits-modal").classList.remove("open");
+}
+document.getElementById("set-credits-btn").addEventListener("click", openCredits);
+document.getElementById("credits-close").addEventListener("click", closeCredits);
 document.getElementById("set-modal").addEventListener("click", e => {
   if (e.target.id === "set-modal") closeSetModal();
 });
@@ -1081,7 +1164,7 @@ document.getElementById("set-wipe-btn").addEventListener("click", () => {
 let isMuted = false;
 function toggleMute() {
   isMuted = !isMuted;
-  ["bgm-audio", "caught-audio", "revive-audio"].forEach(id => {
+  ["bgm-audio", "bgm-audio2", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.muted = isMuted;
   });
@@ -1318,6 +1401,66 @@ function playExplosion() {
 
 const bgmAudio = document.getElementById("bgm-audio");
 let bgmTimer = null, bgmStep = 0, bgmRate = 1.0;
+let reviveMusicLoop = false;
+// 選べるBGM（0=デフォルト＝チップ版コンギョ）。Cキーを押しながら開始した時は、選択に関わらずCキー曲(mp3のコンギョ)に固定
+const BGM_TRACKS = [
+  { id: "default", name: "脱北者たち", src: null, vol: 0 },
+  { id: "shining", name: "シャイニングスター", src: "shining_star.mp3", vol: 0.031 },
+  { id: "shinobi", name: "シノビ合戦", src: "シノビ合戦.mp3", vol: 0.049 },
+  { id: "senka", name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 },
+  { id: "orchestra", name: "orchestral mission", src: "orchestral_mission.mp3", vol: 0.028 },
+  { id: "tengoku", name: "天国と地獄", src: "天国と地獄.mp3", vol: 0.055 },
+  { id: "soviet", name: "ソ連国歌", src: "secret2.mp3", vol: 0.022, secret: true, ach: "soviet_song" } // 隠し曲: U,S,S,Rで解禁
+];
+const BGM_POOL_N = 6; // ランダム/マルチ抽選の対象は隠し曲を除いた先頭6曲
+const BGM_SECRET_ID = "konggyo"; // 隠し曲(mp3版コンギョ)。実績「攻撃戦だ」で解禁
+const BGM_CHOICE_KEY = "shuttle_bgm_choice_v2";
+function bgmKonggyoUnlocked() { return !!(achState && achState.unlocked && achState.unlocked["konggyo_song"]); }
+function bgmMenuList() {
+  const l = BGM_TRACKS.filter(t => !t.secret).map(t => ({ id: t.id, name: t.name }));
+  if (bgmKonggyoUnlocked()) l.push({ id: BGM_SECRET_ID, name: "コンギョ" });
+  BGM_TRACKS.filter(t => t.secret && achState.unlocked[t.ach]).forEach(t => l.push({ id: t.id, name: t.name }));
+  l.push({ id: "random", name: "ランダム" });
+  return l;
+}
+let bgmChoice = "default";
+try {
+  const v2 = localStorage.getItem(BGM_CHOICE_KEY);
+  if (v2) bgmChoice = v2;
+  else { const old = parseInt(localStorage.getItem("shuttle_bgm_choice_v1"), 10); if (old >= 0 && old <= 4) bgmChoice = ["default", "shining", "shinobi", "senka", "random"][old]; }
+} catch (e) {}
+// 解禁前のコンギョや不正な値はデフォルト扱い
+function bgmValidChoice() {
+  if (bgmChoice === "random") return "random";
+  if (bgmChoice === BGM_SECRET_ID) return bgmKonggyoUnlocked() ? bgmChoice : "default";
+  return BGM_TRACKS.some(t => t.id === bgmChoice && (!t.secret || achState.unlocked[t.ach])) ? bgmChoice : "default";
+}
+function bgmChoiceIdx() { const i = BGM_TRACKS.findIndex(t => t.id === bgmValidChoice()); return i < 0 ? 0 : i; }
+const bgmAudio2 = document.getElementById("bgm-audio2");
+function bgmPreload(i) {
+  const t = BGM_TRACKS[i];
+  if (!t || !t.src || !bgmAudio2) return;
+  if (bgmAudio2.dataset.track !== String(i)) {
+    bgmAudio2.dataset.track = String(i);
+    bgmAudio2.src = t.src;
+    bgmAudio2.preload = "auto";
+    try { bgmAudio2.load(); } catch (e) {}
+  }
+}
+function bgmSetChoice(delta) {
+  const l = bgmMenuList();
+  const cur = Math.max(0, l.findIndex(x => x.id === bgmValidChoice()));
+  bgmChoice = l[(cur + delta + l.length) % l.length].id;
+  try { localStorage.setItem(BGM_CHOICE_KEY, bgmChoice); } catch (e) {}
+  bgmPreload(bgmChoiceIdx());
+}
+let bgmResolved = 0; // 今回のプレイで実際に流す曲: -1=mp3コンギョ, 0=チップ(脱北者たち), 1以上=mp3選択曲（ランダム時は開始ごとに抽選）
+(function () {
+  const ra0 = document.getElementById("revive-audio");
+  if (ra0) ra0.addEventListener("ended", () => {
+    if (reviveMusicLoop) { ra0.currentTime = 30; ra0.play().catch(() => {}); }
+  });
+})();
 const BGM_NOTES = {
   E4:329.63, F4:349.23, G4:392.00, A4:440.00, B4:493.88,
   C5:523.25, D5:587.33, E5:659.25, F5:698.46, G5:783.99,
@@ -1348,22 +1491,34 @@ function playBgmTone(freq, dur, type, vol) {
 }
 function stopBgm() {
   if (bgmAudio) { bgmAudio.pause(); bgmAudio.currentTime = 0; }
+  if (bgmAudio2) { bgmAudio2.pause(); try { bgmAudio2.currentTime = 0; } catch (e) {} }
   const ca = document.getElementById("caught-audio");
   if (ca) { ca.pause(); ca.currentTime = 0; }
   const ra = document.getElementById("revive-audio");
   if (ra) { ra.pause(); ra.currentTime = 0; }
   if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
+  reviveMusicLoop = false;
 }
 function setBgmRate(rate) {
   if (bgmRate === rate) return;
   bgmRate = rate;
   if (bgmAudio) bgmAudio.playbackRate = rate;
+  if (bgmAudio2) bgmAudio2.playbackRate = rate;
   if (bgmTimer) { clearInterval(bgmTimer); startBgmChipLoop(); }
 }
 function resumeBgmAfterRevive() {
+  // 大江裕で復活した場合は、復活後もrevive_musicを流し続ける（コンギョ/チップBGMには切り替えない）
+  if (playerSkin === "o" && !(typeof OL !== "undefined" && OL.active)) {
+    const ra = document.getElementById("revive-audio");
+    if (ra) {
+      if (ra.paused) { ra.currentTime = 30; ra.volume = 0.12; ra.muted = isMuted; ra.play().catch(() => {}); }
+      reviveMusicLoop = true;
+      return;
+    }
+  }
   const targetRate = (bgmRate > 1.0 ? bgmRate : 1.0) * 1.2;
-  if (keyC) startBgmMp3();
-  else startBgmChip();
+  if (typeof OL !== "undefined" && OL.active) { if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx || 0); }
+  else startBgmByChoice(false); // 復活後は同じ曲を続ける
   setBgmRate(targetRate);
 }
 function startBgmChipLoop() {
@@ -1383,6 +1538,27 @@ function startBgmMp3() {
     bgmAudio.currentTime = 0; bgmAudio.playbackRate = 1.0; bgmAudio.volume = 0.04; bgmAudio.muted = isMuted;
     bgmAudio.play().catch(() => {});
   }
+}
+function startBgmTrack(i) {
+  const t = BGM_TRACKS[i];
+  if (!t || !t.src || !bgmAudio2) { startBgmChip(); return; }
+  stopBgm();
+  bgmRate = 1.0;
+  bgmPreload(i);
+  try { bgmAudio2.currentTime = 0; } catch (e) {}
+  bgmAudio2.playbackRate = 1.0; bgmAudio2.volume = t.vol; bgmAudio2.muted = isMuted;
+  bgmAudio2.play().catch(() => {});
+}
+// idx: 0=チップ版コンギョ, 1以上=mp3曲
+function startBgmIdx(i) { if (i < 0) startBgmMp3(); else if (i > 0) startBgmTrack(i); else startBgmChip(); }
+// シングル用: Cキー押下中は選択に関わらずCキー曲を流す
+function startBgmByChoice(reroll) {
+  if (reroll) {
+    const c = bgmValidChoice();
+    bgmResolved = c === "random" ? ((Math.random() * BGM_POOL_N) | 0) : (c === BGM_SECRET_ID ? -1 : BGM_TRACKS.findIndex(t => t.id === c));
+  }
+  if (keyC) startBgmMp3();
+  else startBgmIdx(bgmResolved);
 }
 function startBgmChip() {
   stopBgm();
@@ -1410,7 +1586,7 @@ function addChaser() { return { chaser: true, x: W * (0.3 + Math.random() * 0.4)
 function addShooter() {
   const top = st.shooters.filter(h => h.y < H / 2).length, bot = st.shooters.length - top;
   const up = top === bot ? Math.random() < 0.5 : top < bot;
-  const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 170));
+  const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 260));
   st.shooters.push({ x, y: up ? 128 : H - 18, t: -st.shooters.length * 0.7, aim: null, flash: 0 });
 }
 function spawnItem() {
@@ -1464,6 +1640,9 @@ function win() {
   if (!achState.unlockedPlates) achState.unlockedPlates = {};
   if (gameMode === "noitem") {
     unlockAch("noitem_clr");
+    achState.noitemClears = (achState.noitemClears || 0) + 1;
+    saveAch();
+    if (achState.noitemClears >= 5) unlockAch("goodbye_gloomy");
     if (st.elapsed < 90) unlockAch("hiragana_esc");
     NOITEM_CLEAR_PLATE_IDS.forEach(id => { achState.unlockedPlates[id] = true; });
     saveAch();
@@ -1479,6 +1658,7 @@ function win() {
   if (playerSkin === "o" && st.revived) unlockAch("oe_abayo");
   if (SKIN_LIST.every(s => achState.clearedSkins[s])) unlockAch("all_5_clear");
   if (achState.clearCount >= 10) unlockAch("clear_10");
+  if (achState.clearCount >= 30) unlockAch("starting_over");
   if (st.usedItemTypes && st.usedItemTypes.speed && !st.usedItemTypes.shield && !st.usedItemTypes.flash) unlockAch("speed_star");
   st.justUnlockedSecret = (!wasUnlocked && gameMode === "normal");
   st.justUnlockedPlateVar = ((!wasGoldmUnlocked && gameMode === "normal") || (!wasRainbowUnlocked && gameMode === "noitem"));
@@ -1517,8 +1697,9 @@ function endGame(m, type, solo) {
   if (m && m.includes("軍用犬")) unlockAch("dog_bite");
   if (type === "mine" || type === "shot") unlockAch("mine_blast");
   if (type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
+  if (gameMode === "normal" && st.laps === 19) unlockAch("mikan");
   if (gameMode === "endless" && st.laps >= 20) unlockAch("endless_15");
-  if (gameMode === "endless" && st.laps >= 100) unlockAch("endless_100");
+  if (gameMode === "endless" && st.laps >= 50) unlockAch("endless_100");
   st.mode = "dying";
   st.newRank = (st.laps > 0 || st.elapsed >= 1) ? addRecord(gameMode, st.laps, st.elapsed, false) : 0;
   st.msg = m;
@@ -1664,7 +1845,7 @@ function drawDog(d) {
 function start() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   closeRankModal();
-  if (keyC) startBgmMp3(); else startBgmChip();
+  startBgmByChoice(true);
   if (keyO && keyY) { playerSkin = "s"; altGuard = true; }
   else if (keyO) { playerSkin = "o"; altGuard = false; unlockAch("oe_shawshank"); }
   else { playerSkin = (selectedSkin === "s" && !isSecretSkinUnlocked()) ? "boy" : selectedSkin; altGuard = false; }
@@ -1702,8 +1883,41 @@ function isTypingInInput(e) {
   const tag = (el.tagName || "").toUpperCase();
   return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || !!el.isContentEditable;
 }
+let cComboN = 0;
+function unlockSecretSong(achId, icon, achTitle, songName) {
+  if (achState.unlocked[achId]) { flashToast("🎵 隠し曲「" + songName + "」は解禁済みです", 2500); return; }
+  unlockAch(achId);
+  ensureAudio();
+  playFanfare(); // 隠し曲解禁のファンファーレ
+  flashToast("🎖 実績解除: " + icon + " " + achTitle + "　隠し曲「" + songName + "」を解禁！BGM選択で選べます", 4500);
+}
+function unlockKonggyo() { unlockSecretSong("konggyo_song", "🎵", "攻撃戦だ", "コンギョ"); }
+function unlockSovietSong() { unlockSecretSong("soviet_song", "🚩", "社会主義者", "ソ連国歌"); }
+let ussrBuf = "";
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
+  if (document.getElementById("credits-modal").classList.contains("open")) {
+    if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCredits(); }
+    return;
+  }
+  // シングルのモード選択画面でCキーを5回連続で押すと隠し曲を解禁
+  if (!e.repeat) {
+    const anyModalOpen = ["set-modal", "ach-modal", "rank-modal", "online-entry-modal", "credits-modal"].some(id => { const el = document.getElementById(id); return el && el.classList.contains("open"); });
+    const onSel = !e.ctrlKey && !e.metaKey && !e.altKey && st.mode === "title" && titleView === "single" && !OL.active && !anyModalOpen;
+    if (onSel && k === "c") {
+      cComboN++;
+      if (cComboN >= 5) { cComboN = 0; unlockKonggyo(); }
+    } else {
+      cComboN = 0;
+    }
+    // U,S,S,Rの順で「ソ連国歌」解禁（Rでランキングが開かないよう、成立時はここで処理を終える）
+    if (onSel && k.length === 1) {
+      ussrBuf = (ussrBuf + k).slice(-4);
+      if (ussrBuf === "ussr") { ussrBuf = ""; unlockSovietSong(); e.preventDefault(); return; }
+    } else if (!onSel) {
+      ussrBuf = "";
+    }
+  }
   if (k === "c") keyC = true;
   if (k === "o") keyO = true;
   if (k === "y") keyY = true;
@@ -1784,8 +1998,8 @@ addEventListener("keydown", e => {
       return;
     }
     if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
-    if (k === "arrowup" || k === "w") { e.preventDefault(); const upMap = { 0: 3, 1: 0, 2: 1, 3: 2, 4: 2 }; titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2; sound(520, 0.04); return; }
-    if (k === "arrowdown" || k === "s") { e.preventDefault(); const downMap = { 0: 1, 1: 2, 2: 3, 3: 0, 4: 0 }; titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2; sound(520, 0.04); return; }
+    if (k === "arrowup" || k === "w") { e.preventDefault(); const upMap = { 0: 3, 1: 0, 5: 1, 2: 5, 3: 2, 4: 2 }; titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2; sound(520, 0.04); return; }
+    if (k === "arrowdown" || k === "s") { e.preventDefault(); const downMap = { 0: 1, 1: 5, 5: 2, 2: 3, 3: 0, 4: 0 }; titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2; sound(520, 0.04); return; }
     if (titleCursor === 0 && (k === "arrowleft" || k === "a")) { e.preventDefault(); setMode(MODE_LIST[(MODE_LIST.indexOf(gameMode) + 2) % 3]); sound(660, 0.05); return; }
     if (titleCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); setMode(MODE_LIST[(MODE_LIST.indexOf(gameMode) + 1) % 3]); sound(660, 0.05); return; }
     if (titleCursor === 1 && (k === "arrowleft" || k === "a")) {
@@ -1800,12 +2014,14 @@ addEventListener("keydown", e => {
       selectedSkin = avail[(Math.max(0, avail.indexOf(selectedSkin)) + 1) % avail.length];
       sound(660, 0.05); return;
     }
+    if (titleCursor === 5 && (k === "arrowleft" || k === "a")) { e.preventDefault(); bgmSetChoice(-1); sound(660, 0.05); return; }
+    if (titleCursor === 5 && (k === "arrowright" || k === "d")) { e.preventDefault(); bgmSetChoice(1); sound(660, 0.05); return; }
     if ((k === "arrowleft" || k === "a" || k === "arrowright" || k === "d") && (titleCursor === 3 || titleCursor === 4)) {
       e.preventDefault(); titleCursor = titleCursor === 3 ? 4 : 3; sound(520, 0.04); return;
     }
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
-      if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2) start();
+      if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2 || titleCursor === 5) start();
       else if (titleCursor === 3) openRankModal(gameMode);
       else if (titleCursor === 4) { titleView = "root"; sound(440, 0.05); }
       return;
@@ -1830,7 +2046,7 @@ addEventListener("keydown", e => {
     if (e.key === "3") { setMode("endless"); return; }
   }
   if (k === keyBinds.selfdestruct && st.mode === "dying" && st.anim && !st.jiketsuUsed &&
-      (st.anim.type === "caught" || (playerSkin === "o" && st.revived && st.anim.type === "mine"))) {
+      (st.anim.type === "caught" || (st.anim.type === "mine" && (!st.anim.solo || (playerSkin === "o" && st.revived))))) {
     st.jiketsuUsed = true; st.jiketsuFromMine = (st.anim.type === "mine"); st.mode = "jiketsu_cutin"; st.jiketsuT = 0;
     st.jiketsuToriIdx = (playerSkin === "s") ? pickToriCutinIdx() : 0;
     const rq = Math.random();
@@ -1891,6 +2107,13 @@ cv.addEventListener("pointerdown", e => {
       titleCursor = 1;
       if (sb.s === "s" && !isSecretSkinUnlocked()) { sound(220, 0.08); return; }
       selectedSkin = sb.s; sound(660, 0.05); return;
+    }
+  }
+  for (const key of ["prev", "name", "next"]) {
+    const bb = TITLE_MENU_RECTS.bgm[key];
+    if (mx >= bb.x && mx <= bb.x + bb.w && my >= bb.y && my <= bb.y + bb.h) {
+      titleCursor = 5;
+      bgmSetChoice(key === "prev" ? -1 : 1); sound(660, 0.05); return;
     }
   }
   for (const it of TITLE_MENU_RECTS.items) {
@@ -2377,7 +2600,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v2.8.7", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.4", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2414,6 +2637,22 @@ function draw() {
       } else {
         g.fillStyle = active ? "#fff" : "#ccc"; g.font = "bold 13px monospace"; g.fillText(SKIN_LABEL[sb.s], sb.x + sb.w / 2, sb.y + 19);
       }
+    }
+    {
+      const bm = TITLE_MENU_RECTS.bgm, bf = titleCursor === 5;
+      g.textAlign = "center";
+      g.fillStyle = bf ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace";
+      g.fillText(bf ? "▶ BGM選択 (A/D で切替)" : "BGM選択", W / 2, 257);
+      for (const key of ["prev", "next"]) {
+        const bb = bm[key];
+        g.fillStyle = "#252c3d"; g.strokeStyle = bf ? "#ffe04a" : "#556"; g.lineWidth = bf ? 3 : 2;
+        g.fillRect(bb.x, bb.y, bb.w, bb.h); g.strokeRect(bb.x, bb.y, bb.w, bb.h);
+        g.fillStyle = "#ddd"; g.font = "bold 16px monospace"; g.fillText(key === "prev" ? "◀" : "▶", bb.x + bb.w / 2, bb.y + 20);
+      }
+      g.fillStyle = "#2b6cb0"; g.strokeStyle = bf ? "#ffe04a" : "#63b3ed"; g.lineWidth = bf ? 3 : 2;
+      g.fillRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h); g.strokeRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h);
+      g.fillStyle = "#fff"; g.font = "bold 14px monospace";
+      g.fillText("♪ " + ((bgmMenuList().find(x => x.id === bgmValidChoice()) || { name: "" }).name), bm.name.x + bm.name.w / 2, bm.name.y + 19);
     }
     for (const it of TITLE_MENU_RECTS.items) {
       const focused = titleCursor === it.idx;
@@ -2559,11 +2798,36 @@ function olCheckVsAchievements() {
     if (me.name === "金正恩") unlockAch("vs_black_phone");
     if (me.hasReviveOmen) unlockAch("vs_omen_get");
     if (me.reviveUsed && me.alive) unlockAch("vs_revive_ok");
+    if (OL.olMode === "scoreattack" && (me.laps || 0) >= 10) unlockAch("vs_score_peace");
     if (OL.olMode === "scoreattack" && (me.laps || 0) >= 20) unlockAch("vs_score_10");
+    if (OL.olMode !== "scoreattack" && me.alive && OL.elapsed >= 60) unlockAch("vs_immortal"); // サバイバルで1分以上生存
   }
   if (OL.phase === "result" && !OL.vsAchAwarded) {
     OL.vsAchAwarded = true;
-    if (OL.winnerId && OL.winnerId === OL.myId) {
+    const isScoreM = OL.olMode === "scoreattack";
+    let isDraw = false, topL = 0;
+    if (isScoreM) {
+      topL = Math.max(0, ...OL.players.map(p => p.laps || 0));
+      isDraw = OL.players.filter(p => (p.laps || 0) === topL).length > 1;
+    } else {
+      isDraw = !OL.winnerId;
+    }
+    achState.vsPlays = (achState.vsPlays || 0) + 1;
+    saveAch();
+    if (achState.vsPlays >= 10) unlockAch("vs_play_10");
+    if (achState.vsPlays >= 50) unlockAch("vs_play_50");
+    if (achState.vsPlays >= 100) unlockAch("vs_play_100");
+    if (isDraw) unlockAch("vs_draw");
+    if (OL.players.length === 2 && !OL.players.some(p => p.isCpu)) unlockAch("vs_singles"); // 2人のみで対戦
+    // 1位を逃した連続回数（引き分けで1位タイなら逃したことにしない）
+    {
+      const iWon = !isDraw && OL.winnerId && OL.winnerId === OL.myId;
+      const iMissed = !iWon && (!isDraw || (isScoreM && (me.laps || 0) < topL));
+      achState.vsLoseStreak = iMissed ? (achState.vsLoseStreak || 0) + 1 : 0;
+      saveAch();
+      if (achState.vsLoseStreak >= 3) unlockAch("vs_lose_3");
+    }
+    if (!isDraw && OL.winnerId && OL.winnerId === OL.myId) {
       unlockAch("vs_first_win");
       achState.vsWins = (achState.vsWins || 0) + 1;
       achState.vsWinStreak = (achState.vsWinStreak || 0) + 1;
@@ -2571,8 +2835,17 @@ function olCheckVsAchievements() {
       if (achState.vsWinStreak >= 3) unlockAch("vs_win_streak_3");
       if (achState.vsWins >= 5) unlockAch("vs_win_5");
       if (me.skin === "s") unlockAch("vs_torishu_win");
-      if (OL.olMode === "scoreattack") unlockAch("vs_score_win");
-      else unlockAch("vs_surv_win");
+      if (isScoreM) {
+        unlockAch("vs_score_win");
+        achState.vsScoreWins = (achState.vsScoreWins || 0) + 1; saveAch();
+        if (achState.vsScoreWins >= 10) unlockAch("vs_score_win_10");
+        if (achState.vsScoreWins >= 30) unlockAch("vs_score_win_30");
+      } else {
+        unlockAch("vs_surv_win");
+        achState.vsSurvWins = (achState.vsSurvWins || 0) + 1; saveAch();
+        if (achState.vsSurvWins >= 10) unlockAch("vs_surv_win_10");
+        if (achState.vsSurvWins >= 30) unlockAch("vs_surv_win_30");
+      }
     } else {
       achState.vsWinStreak = 0;
       saveAch();
@@ -2616,14 +2889,30 @@ function closeOnlineEntryModal() {
   const el = document.getElementById("online-entry-modal");
   if (el) el.classList.remove("open");
 }
+const OL_DISBAND_MSG = "ホストが退出したため、部屋を解散します";
 function olDisconnect() {
-  try {
-    OL.conns.forEach(c => c.close());
-    OL.conns.clear();
-    if (OL.hostConn) { OL.hostConn.close(); OL.hostConn = null; }
-    if (OL.peer) { OL.peer.destroy(); OL.peer = null; }
-  } catch (e) {}
-  OL.active = false;
+  const wasActive = OL.active;
+  const wasHost = OL.isHost;
+  const conns = Array.from(OL.conns.values());
+  const hostConn = OL.hostConn, peer = OL.peer;
+  OL.active = false; // 先に無効化して、自分側のcloseイベントで通知画面が出ないようにする
+  OL.conns.clear();
+  OL.hostConn = null; OL.peer = null;
+  const closeAll = () => {
+    try { conns.forEach(c => c.close()); } catch (e) {}
+    try { if (hostConn) hostConn.close(); } catch (e) {}
+    try { if (peer) peer.destroy(); } catch (e) {}
+  };
+  if (wasActive && wasHost && conns.length) {
+    // ホスト退出: 全ゲストに解散を通知（送信が届くよう少し待ってから切断）
+    for (let i = 0; i < 3; i++) {
+      setTimeout(() => conns.forEach(c => { try { if (c && c.open) c.send({ t: "disband", msg: OL_DISBAND_MSG }); } catch (e) {} }), i * 60);
+    }
+    setTimeout(closeAll, 600);
+  } else {
+    closeAll();
+  }
+  OL.disbanded = false;
   OL.phase = "none";
   OL.players = [];
   OL.cutin = null;
@@ -2659,6 +2948,7 @@ function olMakePlayerObj(id, name, skin, isCpu) {
   };
 }
 function olCreateRoom() {
+  ensureAudio();
   const errEl = document.getElementById("ol-err");
   if (typeof Peer === "undefined") {
     errEl.textContent = "PeerJSを読み込めませんでした。ネット接続を確認してください。";
@@ -2699,6 +2989,8 @@ function olCreateRoom() {
   });
 }
 function olJoinRoom() {
+  ensureAudio();
+  OL.lastStateN = -1; OL.lastInput = null; OL.rtt = 0;
   const errEl = document.getElementById("ol-err");
   if (typeof Peer === "undefined") {
     errEl.textContent = "PeerJSを読み込めませんでした。ネット接続を確認してください。";
@@ -2715,7 +3007,7 @@ function olJoinRoom() {
   OL.peer = peer;
   peer.on("open", id => {
     OL.myId = id;
-    const conn = peer.connect(olPeerIdFromCode(code), { reliable: true });
+    const conn = peer.connect(olPeerIdFromCode(code), { reliable: false });
     OL.hostConn = conn;
     conn.on("open", () => {
       OL.active = true;
@@ -2727,9 +3019,13 @@ function olJoinRoom() {
     });
     conn.on("data", data => olHandleGuestMsg(data));
     conn.on("close", () => {
-      if (OL.active) {
+      if (OL.active && !OL.disbanded) {
+        // ホストがタブを閉じた等で接続が切れた場合も解散扱い
+        stopBgm();
+        OL.disbanded = true;
+        OL.quitConfirmOpen = false;
         OL.phase = "quit_notice";
-        OL.quitNoticeMsg = "ホストとの接続が切断されました。";
+        OL.quitNoticeMsg = OL_DISBAND_MSG;
       }
     });
   });
@@ -2743,7 +3039,7 @@ function olHandleHostMsg(fromId, msg) {
     if (OL.players.some(p => p.id === fromId)) return;
     const p = olMakePlayerObj(fromId, olSanitizeName(msg.name), msg.skin);
     p.title = olSanitizeTitle(msg.title);
-    p.pc = olSanitizePlateColor(msg.pc);
+    p.pc = olNormPlateColor(msg.pc);
     p.pf = olSanitizeFav(msg.pf);
     OL.players.push(p);
     olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) });
@@ -2755,7 +3051,12 @@ function olHandleHostMsg(fromId, msg) {
     if (p) { p.ready = !!msg.v; olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) }); }
   } else if (msg.t === "input") {
     const p = OL.players.find(x => x.id === fromId);
-    if (p && msg.in) p.in = msg.in;
+    if (p && msg.in && !(msg.n !== undefined && p.inN !== undefined && msg.n <= p.inN)) {
+      p.in = msg.in;
+      if (msg.n !== undefined) p.inN = msg.n;
+    }
+  } else if (msg.t === "ping") {
+    OL.conns.forEach(c => { if (c && c.open && c.peer === fromId) { try { c.send({ t: "pong", ts: msg.ts }); } catch (e) {} } });
   } else if (msg.t === "useItem") {
     const p = OL.players.find(x => x.id === fromId);
     if (p && p.alive && OL.phase === "play") olUseItem(p);
@@ -2848,8 +3149,127 @@ function olSyncCpuPlayers() {
   OL.players = nextPlayers;
   olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
 }
+// ---- 状態の軽量パック（プレイヤーは必要な項目だけを配列で送る）
+const PK = ["x", "y", "face", "moving", "alive", "hasReviveOmen", "reviveUsed", "speedT", "shieldT", "stunT", "flashBlindT", "item", "laps",
+  "scoreTimer", "miss", "deathT", "deathType", "deathReason", "deathAnimT", "deathAnimActive", "target", "vote", "ready", "reviveBeamT"];
+const PK_T100 = { speedT: 1, shieldT: 1, stunT: 1, flashBlindT: 1, scoreTimer: 1, deathT: 1, deathAnimT: 1, reviveBeamT: 1 };
+function olPackPlayer(p) {
+  const a = [];
+  for (const k of PK) {
+    let v = p[k];
+    if (v === undefined) v = null;
+    else if (typeof v === "number") v = (k === "x" || k === "y") ? Math.round(v) : (PK_T100[k] ? Math.round(v * 100) : v);
+    a.push(v);
+  }
+  return a;
+}
+function olApplyRoster(roster) {
+  const old = OL.players || [];
+  OL.players = roster.map(r => {
+    let o = old.find(x => x.id === r.id);
+    if (!o) o = olMakePlayerObj(r.id, r.name, r.skin, r.isCpu);
+    return Object.assign(o, r);
+  });
+}
+function olApplyPacked(arr) {
+  for (let i = 0; i < arr.length; i++) {
+    const a = arr[i], o = OL.players[i];
+    if (!o) continue;
+    for (let j = 0; j < PK.length; j++) {
+      const k = PK[j]; let v = a[j];
+      if (typeof v === "number" && PK_T100[k]) v /= 100;
+      if (k === "x") o.ax = v; else if (k === "y") o.ay = v; else o[k] = v;
+    }
+    if (!o._init || Math.hypot(o.ax - o.x, o.ay - o.y) > 240) { o.x = o.ax; o.y = o.ay; o._init = true; }
+  }
+}
+function olAdopt(oldArr, newArr) {
+  for (let i = 0; i < newArr.length; i++) {
+    const n = newArr[i], o = oldArr && oldArr[i];
+    if (typeof n.x !== "number" || typeof n.y !== "number") continue;
+    n.ax = n.x; n.ay = n.y;
+    if (o && typeof o.x === "number" && Math.hypot(o.x - n.x, o.y - n.y) < 220) { n.x = o.x; n.y = o.y; }
+  }
+  return newArr;
+}
+// ゲスト側: 毎フレームの補間（なめらか表示）と自分のキャラの先行移動（入力の遅れを感じさせない）
+function olGuestStep(dt) {
+  if (OL.phase === "result") OL.resultCutinT = (OL.resultCutinT || 0) + dt;
+  const kk = 1 - Math.exp(-dt * 22);
+  const playing = OL.phase === "play" && !OL.fr;
+  for (const o of OL.players) {
+    if (o.ax === undefined) continue;
+    if (playing) for (const k of ["speedT", "shieldT", "stunT", "flashBlindT", "scoreTimer"]) if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+    if (o.id === OL.myId && playing && o.alive && !(o.stunT > 0) && !o.deathAnimActive) {
+      const rx = dir.r - dir.l, ry = dir.d - dir.u, len = Math.hypot(rx, ry) || 1, mv = (rx || ry) ? 1 : 0;
+      const sp = SPEED * (o.speedT > 0 ? 1.6 : 1), vx = rx / len * sp * mv, vy = ry / len * sp * mv;
+      const pb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      o.x = Math.max(pb.x0, Math.min(pb.x1, o.x + vx * dt));
+      o.y = Math.max(pb.y0, Math.min(pb.y1, o.y + vy * dt));
+      o.moving = mv > 0;
+      if (mv) { o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14); if (Math.abs(vx) > 0.05) o.face = vx > 0 ? 1 : -1; }
+      const lead = Math.min(0.3, OL.rtt || 0.08);
+      const ex = o.ax + vx * lead - o.x, ey = o.ay + vy * lead - o.y;
+      const k2 = 1 - Math.exp(-dt * (Math.hypot(ex, ey) > 100 ? 14 : 5));
+      o.x += ex * k2; o.y += ey * k2;
+    } else {
+      o.x += (o.ax - o.x) * kk; o.y += (o.ay - o.y) * kk;
+      if (o.moving) o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14);
+    }
+  }
+  for (const arr of [OL.soldiers, OL.patrols, OL.dogs, OL.lights]) {
+    if (!arr) continue;
+    for (const e of arr) if (e.ax !== undefined) { e.x += (e.ax - e.x) * kk; e.y += (e.ay - e.y) * kk; }
+  }
+  if (OL.bullets) for (const b of OL.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
+}
+function olDrawAudioHint() {
+  if (!ac || ac.state === "running" || isMuted) return;
+  g.save();
+  g.fillStyle = "rgba(0,0,0,.72)"; g.fillRect(W / 2 - 270, H - 32, 540, 24);
+  g.fillStyle = "#ffd84a"; g.font = "bold 14px monospace"; g.textAlign = "center"; g.textBaseline = "alphabetic";
+  g.fillText("🔇 ブラウザが音をブロック中: 画面をクリックするかキーを押すと音が出ます", W / 2, H - 15);
+  g.restore();
+}
+// 狙撃兵の出現位置：人数の少ない側に、同じ側の既存の狙撃兵から十分離して配置する
+function olNewShooter() {
+  const top = OL.shooters.filter(h => h.y < H / 2).length, bot = OL.shooters.length - top;
+  const up = top === bot ? Math.random() < 0.5 : top < bot;
+  const same = OL.shooters.filter(h => (h.y < H / 2) === up);
+  let bestX = 220 + Math.random() * (W - 440), bestD = -1;
+  for (let i = 0; i < 60; i++) {
+    const x = 220 + Math.random() * (W - 440);
+    const d = same.length ? Math.min(...same.map(h => Math.abs(h.x - x))) : 9999;
+    if (d > 260) { bestX = x; break; }
+    if (d > bestD) { bestD = d; bestX = x; }
+  }
+  return { x: bestX, y: up ? 128 : H - 18, t: -1, aim: null, flash: 0 };
+}
+function olCopyRoomCode() {
+  const code = OL.roomCode || "";
+  if (!code) return;
+  const done = () => flashToast("📋 部屋コード " + code + " をコピーしました", 2000);
+  const fb = () => {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = code; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove(); done();
+    } catch (e) { flashToast("コピーできませんでした。部屋コード: " + code, 3500); }
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(code).then(done, fb); else fb();
+}
 function olHandleGuestMsg(msg) {
   if (!msg || !msg.t) return;
+  if (OL.disbanded) return; // 解散後は他のメッセージで画面が戻らないようにする
+  if (msg.t === "disband") {
+    stopBgm();
+    OL.disbanded = true;
+    OL.quitConfirmOpen = false;
+    OL.cutin = null;
+    OL.phase = "quit_notice";
+    OL.quitNoticeMsg = msg.msg || OL_DISBAND_MSG;
+    return;
+  }
   if (msg.t === "lobby") {
     OL.olMode = msg.mode || "survival";
     if (Array.isArray(msg.cpuSlots)) OL.cpuSlots = msg.cpuSlots.slice(0, 4);
@@ -2870,9 +3290,16 @@ function olHandleGuestMsg(msg) {
     OL.vsAchAwarded = false;
     OL.quitConfirmOpen = false;
     OL.cutin = null;
+    OL.lastInput = null;
+    if (Array.isArray(msg.players)) olApplyRoster(msg.players);
     if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-    if (keyC) startBgmMp3(); else startBgmChip();
+    OL.bgmMp3 = !!msg.mp3; // ゲスト自身のCキーではなくホストの選択に従う
+    OL.bgmIdx = (msg.bgm | 0) % BGM_TRACKS.length;
+    if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
   } else if (msg.t === "state") {
+    if (OL.lastStateN === undefined) OL.lastStateN = -1;
+    if (msg.n !== undefined) { if (msg.n <= OL.lastStateN) return; OL.lastStateN = msg.n; } // 古い状態は捨てる
+    const prevPhase = OL.phase;
     OL.phase = msg.phase;
     OL.cd = msg.cd;
     OL.elapsed = msg.elapsed;
@@ -2880,22 +3307,33 @@ function olHandleGuestMsg(msg) {
     OL.globalInvT = msg.globalInvT;
     OL.winnerId = msg.winnerId;
     OL.msg = msg.msg || "";
+    OL.fr = !!msg.fr;
     OL.fxFlash = Math.max(OL.fxFlash, msg.fxFlash || 0);
-    OL.players = msg.players;
-    OL.soldiers = msg.soldiers || [];
+    if (msg.roster) olApplyRoster(msg.roster);
+    if (msg.p) olApplyPacked(msg.p); else if (msg.players) OL.players = msg.players;
+    OL.soldiers = olAdopt(OL.soldiers, msg.soldiers || []);
     OL.shooters = msg.shooters || [];
     OL.bullets = msg.bullets || [];
     OL.mines = msg.mines || [];
-    OL.patrols = msg.patrols || [];
-    OL.dogs = msg.dogs || [];
-    OL.lights = msg.lights || [];
+    OL.patrols = olAdopt(OL.patrols, msg.patrols || []);
+    OL.dogs = olAdopt(OL.dogs, msg.dogs || []);
+    OL.lights = olAdopt(OL.lights, msg.lights || []);
     OL.items = msg.items || [];
     OL.cutin = msg.cutin || null;
+    if (msg.phase === "result" && prevPhase !== "result") {
+      // 結果発表に入った: 演出タイマー・カーソルを初期化し、BGMを止めてファンファーレを鳴らす
+      OL.resultCutinT = 0; OL.resultCursor = 0; OL.quitConfirmOpen = false;
+      stopBgm(); playFanfare();
+    }
     olCheckVsAchievements();
+  } else if (msg.t === "pong") {
+    const r = (performance.now() - msg.ts) / 1000;
+    if (r > 0 && r < 3) OL.rtt = OL.rtt ? OL.rtt * 0.7 + r * 0.3 : r;
   } else if (msg.t === "sfx") {
     if (msg.kind === "boom") playExplosion();
     else if (msg.kind === "bounce") { sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45); }
     else if (msg.kind === "tone") sound(msg.f || 660, msg.d || 0.1);
+    else if (msg.kind === "pickup") { sound(1040, 0.08); setTimeout(() => sound(msg.hi || 1320, 0.12), 65); }
   } else if (msg.t === "vs_ach") {
     if (msg.playerId === OL.myId && msg.achId) unlockAch(msg.achId);
   } else if (msg.t === "quit_notice") {
@@ -2957,14 +3395,17 @@ function olStartMatch() {
     p.face = 1;
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
-  if (keyC) startBgmMp3(); else startBgmChip();
-  olBroadcast({ t: "start" });
+  OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員Cキー曲（選択曲より優先）
+  OL.bgmIdx = (Math.random() * BGM_POOL_N) | 0; // それ以外は選べる曲(隠し曲除く)からランダム（全員同じ曲）
+  if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
+  olBroadcast({ t: "start", mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
 function olKillPlayer(p, reason, type, force) {
   if (!p.alive || (!force && OL.globalInvT > 0)) return;
   if ((type || "caught") === "caught" && p.stunT > 0 && p.stunnedBy && p.stunnedBy !== p.id) {
     olAwardVsAch(p.stunnedBy, "vs_otori");
   }
+  if (p.item) olAwardVsAch(p.id, "vs_mottai"); // アイテムを持ったまま死亡
   p.alive = false;
   p.deathT = OL.elapsed;
   p.deathType = type || "caught";
@@ -2972,6 +3413,7 @@ function olKillPlayer(p, reason, type, force) {
   p.deathAnimActive = true;
   p.deathAnimT = 0;
   p.speedT = 0; p.shieldT = 0; p.stunT = 0; p.stunnedBy = null; p.scoreTimer = 0;
+  p.flashBlindT = 0; // 閃光を受けている最中に死んでも、白画面が残らないようにする
   if (type === "mine" || type === "shot") {
     playExplosion();
     olBroadcast({ t: "sfx", kind: "boom" });
@@ -2991,11 +3433,19 @@ function olGetScoreWinnerId() {
   const sorted = OL.players.slice().sort((a, b) => ((b.laps || 0) - (a.laps || 0)) || ((b.deathT || 0) - (a.deathT || 0)));
   return sorted.length ? sorted[0].id : null;
 }
+// スコアアタック: 生存者が1人だけで、その人の回数が他の全員より多ければ決着
+function olScoreLeadEnds() {
+  if (OL.olMode !== "scoreattack" || OL.players.length < 2) return false;
+  const alive = OL.players.filter(p => p.alive);
+  if (alive.length !== 1) return false;
+  const top = alive[0].laps || 0;
+  return OL.players.every(p => p === alive[0] || (p.laps || 0) < top);
+}
 function olCheckSurvivalEnd() {
   if (OL.phase !== "play" && OL.phase !== "reviving") return;
   const alive = OL.players.filter(p => p.alive);
   const isScore = OL.olMode === "scoreattack";
-  const shouldEnd = isScore ? (alive.length === 0) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
+  const shouldEnd = isScore ? (alive.length === 0 || olScoreLeadEnds()) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
   if (shouldEnd) {
     OL.freeze = true;
     const dying = OL.players.some(p => !p.alive && p.deathAnimActive);
@@ -3050,7 +3500,9 @@ function olUseItem(p) {
   }
 }
 function olHandlePressP(p) {
-  if (OL.phase === "play" && !OL.freeze) {
+  // 試合終了判定で凍結中（スコアアタック・サバイバル共通）でも、死亡者は「復活の兆し」を使える
+  const frozenRevive = OL.freeze && !p.alive;
+  if (OL.phase === "play" && (!OL.freeze || frozenRevive)) {
     if (p.alive) {
       // 生存中のPキー：自決
       p.hasReviveOmen = p.hasReviveOmen; // もし持っていたら死亡後に使える
@@ -3108,13 +3560,17 @@ function olUpdate(dt) {
 
   // ゲスト側は自分の入力だけ送信してホストの状態を待つ
   if (!OL.isHost) {
+    olGuestStep(dt);
+    OL.syncAccum += dt;
     if (OL.phase === "play") {
-      OL.syncAccum += dt;
-      if (OL.syncAccum >= 0.04) {
-        OL.syncAccum = 0;
-        olSendToHost({ t: "input", in: { l: dir.l, r: dir.r, u: dir.u, d: dir.d } });
+      const cur = "" + dir.l + dir.r + dir.u + dir.d;
+      if ((cur !== OL.lastInput && OL.syncAccum >= 0.015) || OL.syncAccum >= 0.1) {
+        OL.syncAccum = 0; OL.lastInput = cur; OL.inputN = (OL.inputN || 0) + 1;
+        olSendToHost({ t: "input", n: OL.inputN, in: { l: dir.l, r: dir.r, u: dir.u, d: dir.d } });
       }
     }
+    OL.pingAccum = (OL.pingAccum || 0) + dt;
+    if (OL.pingAccum >= 1) { OL.pingAccum = 0; olSendToHost({ t: "ping", ts: performance.now() }); }
     return;
   }
 
@@ -3150,6 +3606,7 @@ function olUpdate(dt) {
         actor.deathAnimT = 0;
         playExplosion();
         OL.msg = actor.name + " は復活できなかった…";
+        olAwardVsAch(actor.id, "vs_revive_ng");
         olBroadcast({ t: "sfx", kind: "boom" });
       }
       OL.globalInvT = 2.0; // 復活時は全プレイヤーに2秒無敵
@@ -3174,10 +3631,12 @@ function olUpdate(dt) {
           }
         }
       }
+      // 復活の兆しを使える猶予は、凍結してからの2.6秒間（カウントダウン表示なし）
       if (OL.freezeT >= 2.6) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
-        if (isScore ? (alive.length === 0) : (alive.length <= 1)) {
+        const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
+        if (!dyingNow && (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1))) {
           OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
           OL.phase = "result";
           OL.resultCutinT = 0;
@@ -3211,7 +3670,7 @@ function olUpdate(dt) {
         }
       }
       if (cycle >= 3 && OL.shooters.length < 6) {
-        OL.shooters.push({ x: 220 + Math.random() * (W - 440), y: Math.random() < 0.5 ? 128 : H - 18, t: -1, aim: null, flash: 0 });
+        OL.shooters.push(olNewShooter());
       }
       if (cycle === 5 && OL.soldiers.length < 2) {
         OL.soldiers.push({ chaser: true, x: W * 0.5, y: Math.random() < 0.5 ? F.y0 : F.y1, grace: 1.5 });
@@ -3252,6 +3711,7 @@ function olUpdate(dt) {
         p.scoreTimer = 10.0;
         sound(880, 0.12);
         olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.12 });
+        if (olScoreLeadEnds()) olCheckSurvivalEnd();
       }
       const sp = SPEED * (p.speedT > 0 ? 1.6 : 1);
       let dx = 0, dy = 0;
@@ -3372,6 +3832,7 @@ function olUpdate(dt) {
         dx = rx / len * sp * dt; dy = ry / len * sp * dt;
       }
       p.moving = Math.hypot(dx, dy) > 0.05;
+      p.wvx = dx / dt; p.wvy = dy / dt; // 自分で歩いている速度（衝突の向き判定用）
       if (p.moving) { p.walk += dt * (p.speedT > 0 ? 22 : 14); if (Math.abs(dx) > 0.05) p.face = dx > 0 ? 1 : -1; }
       // バネのようなノックバック速度を適用・減衰
       if (Math.hypot(p.kbvx || 0, p.kbvy || 0) > 4) {
@@ -3400,20 +3861,20 @@ function olUpdate(dt) {
           const nx = dx / d, ny = dy / d;
           let bounced = false;
           if (a.shieldT > 0) {
-            b.kbvx = nx * 560;
-            b.kbvy = ny * 460;
+            b.kbvx = nx * 1100;
+            b.kbvy = ny * 900;
             const kbb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
-            b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 12));
-            b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 10));
+            b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 22));
+            b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 18));
             bounced = true;
             olAwardVsAch(a.id, "vs_boyo");
           }
           if (b.shieldT > 0) {
-            a.kbvx = -nx * 560;
-            a.kbvy = -ny * 460;
+            a.kbvx = -nx * 1100;
+            a.kbvy = -ny * 900;
             const kba = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
-            a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 12));
-            a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 10));
+            a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 22));
+            a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 18));
             bounced = true;
             olAwardVsAch(b.id, "vs_boyo");
           }
@@ -3421,6 +3882,49 @@ function olUpdate(dt) {
             sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45);
             olBroadcast({ t: "sfx", kind: "bounce" });
           }
+        }
+      }
+    }
+
+    // プレイヤー同士の通常衝突: すり抜け防止＋反発
+    // 正面衝突=歩いてきた側同士が少し反発 / 後ろ(横)からぶつかった=ぶつかられた側が反発
+    {
+      const cb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      const MIN_D = 34, WALK_T = 40;
+      for (const q of OL.players) if (q.bumpCd > 0) q.bumpCd = Math.max(0, q.bumpCd - dt);
+      for (let i = 0; i < OL.players.length; i++) {
+        for (let j = i + 1; j < OL.players.length; j++) {
+          const a = OL.players[i], b = OL.players[j];
+          if (!a.alive || !b.alive) continue;
+          let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+          if (d >= MIN_D) continue;
+          if (d < 0.001) { const ang = Math.random() * Math.PI * 2; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
+          const nx = dx / d, ny = dy / d;
+          if (!(a.shieldT > 0 || b.shieldT > 0) && !(a.bumpCd > 0) && !(b.bumpCd > 0)) {
+            const va = (a.wvx || 0) * nx + (a.wvy || 0) * ny;      // aがbへ向かって歩く速さ
+            const vb = -((b.wvx || 0) * nx + (b.wvy || 0) * ny);   // bがaへ向かって歩く速さ
+            let hit = false;
+            if (va > WALK_T && vb > WALK_T) {            // 正面衝突: 互いに少し反発
+              a.kbvx = -nx * 330; a.kbvy = -ny * 270;
+              b.kbvx = nx * 330;  b.kbvy = ny * 270;
+              hit = true;
+            } else if (va > WALK_T) {                    // aがぶつかった: ぶつかられたbが反発
+              b.kbvx = nx * 400; b.kbvy = ny * 320; hit = true;
+            } else if (vb > WALK_T) {                    // bがぶつかった: ぶつかられたaが反発
+              a.kbvx = -nx * 400; a.kbvy = -ny * 320; hit = true;
+            }
+            if (hit) {
+              a.bumpCd = b.bumpCd = 0.2;
+              sound(230, 0.06);
+              olBroadcast({ t: "sfx", kind: "tone", f: 230, d: 0.06 });
+            }
+          }
+          // めり込みを解消してすり抜けを防ぐ
+          const ov = (MIN_D - d) / 2;
+          a.x = Math.max(cb.x0, Math.min(cb.x1, a.x - nx * ov));
+          a.y = Math.max(cb.y0, Math.min(cb.y1, a.y - ny * ov));
+          b.x = Math.max(cb.x0, Math.min(cb.x1, b.x + nx * ov));
+          b.y = Math.max(cb.y0, Math.min(cb.y1, b.y + ny * ov));
         }
       }
     }
@@ -3451,12 +3955,12 @@ function olUpdate(dt) {
             p.hasReviveOmen = true;
             OL.msg = p.name + " が「復活の兆し」を拾った！";
             sound(1040, 0.08); setTimeout(() => sound(1320, 0.12), 65);
-            olBroadcast({ t: "sfx", kind: "tone", f: 1320, d: 0.14 });
+            olBroadcast({ t: "sfx", kind: "pickup", hi: 1320 });
           } else {
             p.item = it.type;
             OL.msg = p.name + " が " + ITEM_DEF[it.type].name + " を拾った！";
             sound(1040, 0.08); setTimeout(() => sound(1320, 0.1), 65);
-            olBroadcast({ t: "sfx", kind: "tone", f: 1040, d: 0.1 });
+            olBroadcast({ t: "sfx", kind: "pickup", hi: 1320 });
           }
           OL.items.splice(i, 1);
           break;
@@ -3515,16 +4019,26 @@ function olUpdate(dt) {
     OL.bullets = OL.bullets.filter(b => b.x > 105 && b.x < W - 105 && b.y > 0 && b.y < H);
   }
 
-  // 状態ブロードキャスト（約25Hz）
+  // 状態ブロードキャスト（対戦中は約25Hz／ロビー等は4Hz）
+  const gamePh = OL.phase === "countdown" || OL.phase === "play" || OL.phase === "cutin" || OL.phase === "reviving" || OL.phase === "result";
   OL.syncAccum += dt;
-  if (OL.syncAccum >= 0.04) {
+  if (OL.syncAccum >= (gamePh ? 0.04 : 0.25)) {
     OL.syncAccum = 0;
-    olBroadcast({
-      t: "state", phase: OL.phase, cd: OL.cd, elapsed: OL.elapsed, level: OL.level,
-      globalInvT: OL.globalInvT, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash,
-      players: OL.players, soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
+    OL.stateN = (OL.stateN || 0) + 1;
+    const pkt = {
+      t: "state", n: OL.stateN, phase: OL.phase, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
+      globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
+      p: OL.players.map(olPackPlayer),
+      soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
       mines: OL.mines, patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights, items: OL.items,
       cutin: OL.cutin
+    };
+    if (!gamePh || OL.stateN % 25 === 0) pkt.roster = OL.players.map(olPublicLobbyPlayer);
+    OL.conns.forEach(c => {
+      if (!c || !c.open) return;
+      const dc = c.dataChannel;
+      if (dc && dc.bufferedAmount > 24 * 1024) return; // 回線が詰まっている相手には送らず、最新の状態だけ届ける
+      try { c.send(pkt); } catch (e) {}
     });
   }
 }
@@ -3562,6 +4076,12 @@ function olDraw() {
     g.fillText("🌐 オンライン対戦ロビー (部屋コード: " + OL.roomCode + ")", W / 2, 54);
     g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
     g.fillText("参加メンバーを決めて次へ進んでください", W / 2, 86);
+    // 部屋コードのコピーボタン（クリック or Ctrl+C）
+    g.fillStyle = "#24406b"; g.fillRect(W - 196, 24, 180, 36);
+    g.strokeStyle = "#63b3ed"; g.lineWidth = 2; g.strokeRect(W - 196, 24, 180, 36);
+    g.fillStyle = "#fff"; g.font = "bold 14px monospace"; g.textAlign = "center";
+    g.fillText("📋 コードをコピー", W - 106, 47);
+    g.textAlign = "center";
 
     // 参加プレイヤー一覧（スマブラ風：常に4枠固定、各枠ごとに個別CPU設定）
     const boxW = 240, gap = 20, boxH = 176;
@@ -3581,7 +4101,7 @@ function olDraw() {
         olDrawSkinAt(bx + boxW / 2, by + 94, p.skin, 1, 0, false, 0.9);
         drawNamePlate(bx + boxW / 2, by + 100, boxW - 16, 46, {
           name: p.name, title: p.isCpu ? "" : olSanitizeTitle(p.title),
-          color: p.isCpu ? "silver" : olSanitizePlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
+          color: p.isCpu ? "silver" : olNormPlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
         });
         g.fillStyle = p.isCpu ? "#63b3ed" : (p.ready ? "#4eff8a" : "#aaa"); g.textAlign = "center"; g.font = "bold 14px monospace";
         g.fillText((p.skin === "o" ? "大江裕" : (SKIN_LABEL[p.skin] || p.skin)) + (p.id === OL.myId ? " (あなた)" : (p.isCpu ? " [CPU]" : "")), bx + boxW / 2, by + 164);
@@ -3763,7 +4283,7 @@ function olDraw() {
       }
       drawNamePlate(px, py + 8, 184, 42, {
         name: p.name, title: p.isCpu ? "" : olSanitizeTitle(p.title),
-        color: p.isCpu ? "silver" : olSanitizePlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
+        color: p.isCpu ? "silver" : olNormPlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
       });
       const ty = 16;
       g.textAlign = "center";
@@ -4004,7 +4524,7 @@ function olDraw() {
     g.fillStyle = "#fff"; g.font = "bold 64px monospace"; g.textAlign = "center";
     g.fillText(Math.ceil(OL.cd), W / 2, H / 2);
   }
-  if (me && me.flashBlindT > 0) {
+  if (me && me.alive && me.flashBlindT > 0) {
     g.fillStyle = "rgba(255,255,255," + Math.min(0.95, me.flashBlindT) + ")";
     g.fillRect(0, 0, W, H);
   }
@@ -4048,6 +4568,23 @@ function olDraw() {
 document.getElementById("ol-create-btn").addEventListener("click", olCreateRoom);
 document.getElementById("ol-join-btn").addEventListener("click", olJoinRoom);
 document.getElementById("ol-close-btn").addEventListener("click", closeOnlineEntryModal);
+(function () {
+  const inp = document.getElementById("ol-code-input");
+  if (!inp) return;
+  const norm = t => (t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  // 貼り付け: 空白や記号を除いて大文字化して入力
+  inp.addEventListener("paste", e => {
+    const t = norm((e.clipboardData || window.clipboardData).getData("text"));
+    e.preventDefault();
+    const st0 = inp.selectionStart, en0 = inp.selectionEnd, v = inp.value;
+    inp.value = (v.slice(0, st0) + t + v.slice(en0)).slice(0, inp.maxLength);
+  });
+  inp.addEventListener("input", () => { const n = norm(inp.value); if (n !== inp.value) inp.value = n; });
+  // Enterで参加
+  inp.addEventListener("keydown", e => {
+    if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); e.stopPropagation(); olJoinRoom(); }
+  });
+})();
 document.getElementById("online-entry-modal").addEventListener("click", e => {
   if (e.target.id === "online-entry-modal") closeOnlineEntryModal();
 });
@@ -4066,6 +4603,8 @@ addEventListener("keydown", e => {
     if (st.mode === "title" && k === "n") { openOnlineEntryModal(); return; }
     return;
   }
+  if (k === "m" && !e.repeat) { toggleMute(); return; } // マルチプレイ中もMでミュート切替
+  if (OL.phase === "lobby" && (e.ctrlKey || e.metaKey) && k === "c") { olCopyRoomCode(); return; }
   if (OL.phase === "lobby") {
     const order = [0, 1, 2, 3, 4, 5];
     if (k === "arrowleft" || k === "a") {
@@ -4146,6 +4685,7 @@ addEventListener("keydown", e => {
   if (OL.phase === "quit_notice") {
     if (e.key === " " || e.key === "Enter" || k === "escape") {
       e.preventDefault();
+      if (OL.disbanded) { olDisconnect(); goTitle(); return; }
       OL.phase = "lobby";
       OL.quitConfirmOpen = false;
     }
@@ -4187,6 +4727,11 @@ cv.addEventListener("pointerdown", e => {
   const r = cv.getBoundingClientRect();
   const mx = (e.clientX - r.left) * (W / r.width);
   const my = (e.clientY - r.top) * (H / r.height);
+  if (OL.phase === "lobby" && mx >= W - 196 && mx <= W - 16 && my >= 24 && my <= 60) { olCopyRoomCode(); return; }
+  if (OL.phase === "quit_notice" && OL.disbanded) {
+    if (mx >= W / 2 - 90 && mx <= W / 2 + 90 && my >= H / 2 + 24 && my <= H / 2 + 68) { olDisconnect(); goTitle(); }
+    return;
+  }
   if (OL.phase === "mode_select") {
     if (!OL.isHost) return;
     if (mx >= W / 2 - 330 && mx <= W / 2 - 30 && my >= 140 && my <= 290) {
@@ -4232,6 +4777,13 @@ cv.addEventListener("pointerdown", e => {
   }
 });
 
+// ホストがタブを閉じた/リロードした場合も、ゲストへ解散を通知する
+addEventListener("pagehide", () => {
+  if (OL.active && OL.isHost) {
+    OL.conns.forEach(c => { try { if (c && c.open) c.send({ t: "disband", msg: OL_DISBAND_MSG }); } catch (e) {} });
+  }
+});
+
 // v2.2: シングルメニューのオンライン対戦クリック判定削除
 
 // メインループをオンライン対応でラップ
@@ -4242,6 +4794,9 @@ loop = function(now) {
   if (OL.active) {
     olUpdate(dt);
     olDraw();
+    olDrawAudioHint();
+    g.save(); g.textAlign = "right"; g.textBaseline = "alphabetic"; g.font = "bold 13px monospace"; g.fillStyle = isMuted ? "#f66" : "#9fe6b8";
+    g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6); g.restore();
   } else {
     update(dt);
     drawFx();
