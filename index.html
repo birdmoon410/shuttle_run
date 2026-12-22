@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.4</title>
+<title>板門店 シャトルラン v3.6</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -153,7 +153,7 @@
 </head>
 <body>
 <canvas id="c" width="1200" height="420"></canvas>
-<p>方向キー: 移動　Space: アイテム使用　F: 全画面</p>
+<p>WASD: 移動　十字キー: 設置物選択　Space: アイテム使用・設置　F: 全画面</p>
 
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
 <audio id="bgm-audio2" loop preload="none"></audio>
@@ -336,7 +336,9 @@ const ACH_DEFS = [
   { id: "oe_shawshank",   icon: "🎬", title: "ショーシャンクの空に",     desc: "大江裕でプレイする", hidden: true },
   { id: "oe_abayo",       icon: "👋", title: "あばよ さよなら",         desc: "大江裕で復活した状態でクリアする", hidden: true },
   { id: "oe_recital",     icon: "🎤", title: "リサイタル",               desc: "大江裕に捕まる", hidden: true },
+  { id: "desperate_try",   icon: "🎲", title: "命懸けの挑戦", desc: "復活チャンスに挑戦する", lockedDesc: "ヒント：捕まったタイミングでPキーを押すと...!?" },
   { id: "desperate_revive",icon:"✨", title: "命懸けの復活",           desc: "復活チャンスで復活する" },
+  { id: "double_revive",   icon: "✌", title: "禁断の二度打ち", desc: "1試合中に2度復活する", hidden: true },
   { id: "vivant_assassin",icon: "🕵", title: "VIVANTからの刺客",       desc: "復活チャンスで「私に嘘はつかないで」を引き当てる", lockedDesc: "復活チャンスで「？？？」を引き当てる" },
   { id: "castle_in_sky",  icon: "🏰", title: "天空の城",               desc: "復活チャンスで「何度でも蘇るさ」を引き当てる", lockedDesc: "復活チャンスで「？？？」を引き当てる" },
   { id: "sugu_ni_kese",   icon: "🩸", title: "すぐにけせ",             desc: "すぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせすぐにけせ", hidden: true },
@@ -362,6 +364,15 @@ const ACH_DEFS = [
   { id: "vs_score_win",   category: "vs", icon: "⚡", title: "クラスの英雄",       desc: "スコアアタックモードで勝利する" },
   { id: "vs_score_win_10",category: "vs", icon: "🌉", title: "栄光の架け橋",       desc: "スコアアタックモードで累計10回勝利する" },
   { id: "vs_score_win_30",category: "vs", icon: "🌍", title: "innocent world",     desc: "スコアアタックモードで累計30回勝利する" },
+  { id: "vs_onigokko", category: "vs", icon: "👹", title: "鬼ごっこ", desc: "監視VS脱北モードで勝利する" },
+  { id: "vs_keidoro", category: "vs", icon: "🌪", title: "ケイドロの風雲児", desc: "監視VS脱北モードで10回勝利する" },
+  { id: "vs_arrest", category: "vs", icon: "🚔", title: "You're Under Arrest", desc: "監視VS脱北モードで監視側で勝利する" },
+  { id: "vs_agent", category: "vs", icon: "🕶", title: "エージェント夜を往く", desc: "監視VS脱北モードで監視側で10回勝利する" },
+  { id: "vs_nigehaji", category: "vs", icon: "🏃", title: "逃げるは恥だが役に立つ", desc: "監視VS脱北モードで脱北者側で勝利する" },
+  { id: "vs_nigekata", category: "vs", icon: "📘", title: "合法的ニゲ方ノススメ", desc: "監視VS脱北モードで脱北者側で10回勝利する" },
+  { id: "vs_3min", category: "vs", icon: "🍜", title: "3分クッキング", desc: "脱北者側で180秒逃げ切る" },
+  { id: "vs_40sec", category: "vs", icon: "⏱", title: "40秒で支度しな", desc: "監視側で40秒以内に全員捕まえる" },
+  { id: "vs_tepodon", category: "vs", icon: "🚀", title: "テポドン", desc: "監視側でミサイルを脱北者に当てる" },
   { id: "vs_black_phone", category: "vs", icon: "☎", title: "黒電話",             desc: "プレイヤー名を「金正恩」にしてVS脱北をプレイする", hidden: true },
   { id: "vs_torishu_win", category: "vs", icon: "🎯", title: "悲願達成",           desc: "とりしゅーで勝利する" },
   { id: "vs_singles",      category: "vs", icon: "👫", title: "SINGLES",            desc: "2人のみで対戦する" },
@@ -407,7 +418,7 @@ const PLATE_COLORS = [
 const FAV_ALL = ["boy", "girl", "leader", "announcer", "s", "o", "young", "tori2", "tori1"];
 let defaultNameSuffix = String((Math.random() * 90 + 10) | 0);
 function freshAch() {
-  return { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0, noitemClears: 0, vsPlays: 0, vsSurvWins: 0, vsScoreWins: 0, vsLoseStreak: 0, equipped: null,
+  return { unlocked: {}, itemUses: 0, clearCount: 0, clearedSkins: {}, vsWins: 0, vsWinStreak: 0, noitemClears: 0, vsPlays: 0, vsSurvWins: 0, vsScoreWins: 0, vsLoseStreak: 0, vsBattleWins: 0, vsGuardWins: 0, vsEscWins: 0, equipped: null,
            playerName: "", plateColor: DEFAULT_PLATE, favChar: "", favOe: false, unlockedPlateChars: {}, unlockedPlates: {} };
 }
 function isGoldmPlateUnlocked() {
@@ -786,6 +797,9 @@ function loadAch() {
         vsSurvWins: p.vsSurvWins || 0,
         vsScoreWins: p.vsScoreWins || 0,
         vsLoseStreak: p.vsLoseStreak || 0,
+        vsBattleWins: p.vsBattleWins || 0,
+        vsGuardWins: p.vsGuardWins || 0,
+        vsEscWins: p.vsEscWins || 0,
         equipped: p.equipped || null,
         playerName: typeof p.playerName === "string" ? p.playerName : "",
         plateColor: p.plateColor || DEFAULT_PLATE,
@@ -1665,9 +1679,14 @@ function win() {
   st.msg = "";
   sound(1320, 0.3); setTimeout(() => sound(1760, 0.4), 250);
 }
+function countRevive() {
+  st.reviveCount = (st.reviveCount || 0) + 1;
+  if (st.reviveCount >= 2) unlockAch("double_revive");
+}
 function endGame(m, type, solo) {
   if (playerSkin === "o" && !st.revived) {
     st.revived = true;
+    countRevive();
     stopBgm();
     const ra = document.getElementById("revive-audio");
     if (ra) { ra.currentTime = 30; ra.volume = 0.12; ra.muted = isMuted; ra.play().catch(() => {}); }
@@ -1704,7 +1723,7 @@ function endGame(m, type, solo) {
   st.newRank = (st.laps > 0 || st.elapsed >= 1) ? addRecord(gameMode, st.laps, st.elapsed, false) : 0;
   st.msg = m;
   const effType = (playerSkin === "o" && st.revived) ? "mine" : ((type === "shot") ? "mine" : (type || "caught"));
-  st.anim = { type: effType, t: 0, dir: st.lastHit || 1, solo: !!solo };
+  st.anim = { type: effType, t: 0, dir: st.lastHit || 1, solo: !!solo, selfKill: m === "自爆！" };
   if (effType === "mine") {
     playExplosion();
     const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f"];
@@ -1870,10 +1889,10 @@ function beat() {
 
 function keyFlag(e, v) {
   const k = e.key.toLowerCase();
-  if (k === "arrowleft" || k === keyBinds.left) dir.l = v;
-  else if (k === "arrowright" || k === keyBinds.right) dir.r = v;
-  else if (k === "arrowup" || k === keyBinds.up) dir.u = v;
-  else if (k === "arrowdown" || k === keyBinds.down) dir.d = v;
+  if (k === keyBinds.left) dir.l = v;
+  else if (k === keyBinds.right) dir.r = v;
+  else if (k === keyBinds.up) dir.u = v;
+  else if (k === keyBinds.down) dir.d = v;
   else return false;
   return true;
 }
@@ -2046,8 +2065,9 @@ addEventListener("keydown", e => {
     if (e.key === "3") { setMode("endless"); return; }
   }
   if (k === keyBinds.selfdestruct && st.mode === "dying" && st.anim && !st.jiketsuUsed &&
-      (st.anim.type === "caught" || (st.anim.type === "mine" && (!st.anim.solo || (playerSkin === "o" && st.revived))))) {
-    st.jiketsuUsed = true; st.jiketsuFromMine = (st.anim.type === "mine"); st.mode = "jiketsu_cutin"; st.jiketsuT = 0;
+      (st.anim.type === "caught" || ((st.anim.type === "mine" || st.anim.type === "tired") && (!st.anim.selfKill || (playerSkin === "o" && st.revived))))) {
+    unlockAch("desperate_try");
+    st.jiketsuUsed = true; st.jiketsuFromMine = (st.anim.type !== "caught"); st.mode = "jiketsu_cutin"; st.jiketsuT = 0;
     st.jiketsuToriIdx = (playerSkin === "s") ? pickToriCutinIdx() : 0;
     const rq = Math.random();
     const normalQuotes = ["「ただでは死なんぞ...!」", "「まだ死ねねぇ！」", "「ショータイムはここからだ」", "「ただで終わると思うなよ」", "「復活チャ～～～～ンス！！！」"];
@@ -2147,7 +2167,7 @@ function update(dt) {
           vx: (Math.random() - 0.5) * 95, vy: -35 - Math.random() * 80, r: 42 + Math.random() * 68
         }));
         if (st.jiketsuWillRevive) {
-          unlockAch("desperate_revive"); st.revived = true; st.mode = "reviving"; st.reviveT = 0; st.msg = ""; st.bullets = []; st.detect = 0;
+          unlockAch("desperate_revive"); countRevive(); st.revived = true; st.mode = "reviving"; st.reviveT = 0; st.msg = ""; st.bullets = []; st.detect = 0;
           for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
           for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
           st.anim = { type: "big_smoke_revive", t: 0, parts: bigParts, smoke: bigSmoke };
@@ -2162,7 +2182,7 @@ function update(dt) {
       playExplosion();
       const C = ["#e8553b", "#b23a22", "#3b4a5a", "#f2f2f2", "#f0c9a0", "#2a2018", "#ffe04a", "#ff9a1f"];
       if (st.jiketsuWillRevive) {
-        unlockAch("desperate_revive"); st.revived = true; st.mode = "reviving"; st.reviveT = 0; st.msg = ""; st.bullets = []; st.detect = 0;
+        unlockAch("desperate_revive"); countRevive(); st.revived = true; st.mode = "reviving"; st.reviveT = 0; st.msg = ""; st.bullets = []; st.detect = 0;
         for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
         for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
         st.anim = {
@@ -2600,7 +2620,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.4", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.6", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2733,10 +2753,26 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+const PATROL_SPEED = 110; // 1人プレイ時の見回り兵と同じ速度
+const BATTLE_TIME_OPTIONS = [90, 120, 180];
+const BATTLE_POINT_MAX = 100;
+const BATTLE_TRAP_DEFS = [
+  { key: "1", type: "mine",    label: "地雷",     icon: "💣", cost: 15, cd: 1.5, cap: 6 },
+  { key: "2", type: "patrol",  label: "見回り兵", icon: "👮", cost: 25, cd: 2.5, cap: 4 },
+  { key: "3", type: "dog",     label: "軍用犬",   icon: "🐕", cost: 35, cd: 3.5, cap: 2 },
+  { key: "4", type: "shooter", label: "狙撃兵",   icon: "🎯", cost: 30, cd: 3.0, cap: 6 },
+  { key: "5", type: "missile", label: "ミサイル", icon: "🚀", cost: 50, cd: 4.0, cap: 2 }
+];
 const OL = {
   active: false,          // オンラインモード中か（ロビー/プレイ/リザルト）
-  phase: "none",          // "none" | "lobby" | "mode_select" | "countdown" | "play" | "cutin" | "reviving" | "result" | "quit_notice"
-  modeSelectCursor: 0,    // 0:サバイバル, 1:スコアアタック, 2:もどる
+  phase: "none",          // "none" | "lobby" | "mode_select" | "battle_setup" | "countdown" | "play" | "cutin" | "reviving" | "result" | "quit_notice"
+  modeSelectCursor: 0,    // 0:サバイバル, 1:スコアアタック, 2:監視VS脱北, 3:もどる
+  battleSetupCursor: 0,   // 0..3:役割切替, 4:鬼1, 5:鬼2, 6:時間, 7:開始, 8:もどる
+  battleTimeLimit: 120,
+  battleTimeLeft: 120,
+  battleRoles: {},        // playerId -> "guard" | "escapee"
+  battleWinnerTeam: null, // "guard" | "escapee" | null
+  trapCursor: 0,          // 鬼が十字キーで選択中の設置物インデックス(0〜4)
   isHost: false,
   peer: null,
   roomCode: "",
@@ -2746,7 +2782,7 @@ const OL = {
   hostConn: null,         // guest -> host DataConnection
   players: [],            // [{id, name, skin, x, y, face, walk, moving, alive, hasReviveOmen, reviveUsed, speedT, shieldT, stunT, flashBlindT, item, laps, miss, deathT, deathType, vote, ready}]
   lobbyCursor: 0,         // 0〜3: 4枠の各スロット, 4: 対戦スタート/準備切替, 5: 部屋を退出
-  olMode: "survival",     // "survival" | "scoreattack"
+  olMode: "survival",     // "survival" | "scoreattack" | "battle"
   cpuSlots: [null, null, null, null], // 各枠のCPU設定: null (空/人間) または "boy"|"girl"|"leader"|"announcer"|"s" 
   resultCursor: 0,        // 0:もう一度対戦, 1:やめる
   quitConfirmOpen: false,
@@ -2789,6 +2825,22 @@ function olAwardVsAch(playerId, achId) {
     if (tgt && !tgt.isCpu) olBroadcast({ t: "vs_ach", playerId, achId });
   }
 }
+function awardBattleAch(me) {
+  const team = OL.battleWinnerTeam;
+  if (!team || (me.role === "guard") !== (team === "guard")) return;
+  const guard = team === "guard";
+  achState.vsBattleWins = (achState.vsBattleWins || 0) + 1;
+  if (guard) achState.vsGuardWins = (achState.vsGuardWins || 0) + 1;
+  else achState.vsEscWins = (achState.vsEscWins || 0) + 1;
+  saveAch();
+  unlockAch("vs_onigokko");
+  if (achState.vsBattleWins >= 10) unlockAch("vs_keidoro");
+  unlockAch(guard ? "vs_arrest" : "vs_nigehaji");
+  if (achState.vsGuardWins >= 10) unlockAch("vs_agent");
+  if (achState.vsEscWins >= 10) unlockAch("vs_nigekata");
+  if (guard && OL.elapsed <= 40) unlockAch("vs_40sec");
+  if (!guard && me.alive && OL.elapsed >= 179.5) unlockAch("vs_3min");
+}
 function olCheckVsAchievements() {
   if (!OL.active) return;
   const me = OL.players.find(p => p.id === OL.myId);
@@ -2800,10 +2852,12 @@ function olCheckVsAchievements() {
     if (me.reviveUsed && me.alive) unlockAch("vs_revive_ok");
     if (OL.olMode === "scoreattack" && (me.laps || 0) >= 10) unlockAch("vs_score_peace");
     if (OL.olMode === "scoreattack" && (me.laps || 0) >= 20) unlockAch("vs_score_10");
-    if (OL.olMode !== "scoreattack" && me.alive && OL.elapsed >= 60) unlockAch("vs_immortal"); // サバイバルで1分以上生存
+    if (OL.olMode !== "scoreattack" && OL.olMode !== "battle" && me.alive && OL.elapsed >= 60) unlockAch("vs_immortal"); // サバイバルで1分以上生存
   }
   if (OL.phase === "result" && !OL.vsAchAwarded) {
     OL.vsAchAwarded = true;
+    if (OL.olMode === "battle") awardBattleAch(me);
+    if (OL.olMode === "battle") return; // 新モードでは既存VS実績・戦績を更新しない
     const isScoreM = OL.olMode === "scoreattack";
     let isDraw = false, topL = 0;
     if (isScoreM) {
@@ -2862,6 +2916,98 @@ function olGoModeSelect() {
   olBroadcast({ t: "mode_select", mode: OL.olMode });
   sound(660, 0.06);
   return true;
+}
+function olEnsureBattleRoles() {
+  if (!OL.battleRoles || typeof OL.battleRoles !== "object") OL.battleRoles = {};
+  const ids = new Set(OL.players.map(p => p.id));
+  for (const k of Object.keys(OL.battleRoles)) {
+    if (!ids.has(k)) delete OL.battleRoles[k];
+  }
+  OL.players.forEach(p => {
+    const r = OL.battleRoles[p.id];
+    p.role = (r === "guard" || r === "escapee") ? r : "escapee";
+    OL.battleRoles[p.id] = p.role;
+  });
+  if (OL.players.length >= 2) {
+    let guards = OL.players.filter(p => p.role === "guard");
+    if (guards.length === 0) {
+      OL.players[0].role = "guard";
+      OL.battleRoles[OL.players[0].id] = "guard";
+    } else if (guards.length > 2) {
+      guards.slice(2).forEach(p => { p.role = "escapee"; OL.battleRoles[p.id] = "escapee"; });
+    }
+    let esc = OL.players.filter(p => p.role !== "guard");
+    if (esc.length === 0) {
+      const last = OL.players[OL.players.length - 1];
+      last.role = "escapee";
+      OL.battleRoles[last.id] = "escapee";
+    }
+  }
+}
+function olSetBattlePreset(guardCount) {
+  if (!OL.isHost || OL.players.length < 2) return false;
+  const maxG = Math.min(2, Math.max(1, OL.players.length - 1));
+  const targetG = Math.max(1, Math.min(maxG, guardCount));
+  OL.battleRoles = {};
+  const order = OL.players.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [order[i], order[j]] = [order[j], order[i]]; }
+  const guardSet = new Set(order.slice(0, targetG));
+  OL.players.forEach((p, idx) => {
+    p.role = guardSet.has(idx) ? "guard" : "escapee";
+    OL.battleRoles[p.id] = p.role;
+  });
+  olBroadcastBattleSetup();
+  sound(660, 0.05);
+  return true;
+}
+function olToggleBattleRole(slotIdx) {
+  if (!OL.isHost || slotIdx < 0 || slotIdx >= OL.players.length) return false;
+  olEnsureBattleRoles();
+  const p = OL.players[slotIdx];
+  const guards = OL.players.filter(x => x.role === "guard").length;
+  const esc = OL.players.length - guards;
+  if (p.role === "guard") {
+    if (guards <= 1) { sound(180, 0.14); return false; }
+    p.role = "escapee";
+  } else {
+    if (guards >= 2 || esc <= 1) { sound(180, 0.14); return false; }
+    p.role = "guard";
+  }
+  OL.battleRoles[p.id] = p.role;
+  olBroadcastBattleSetup();
+  sound(660, 0.05);
+  return true;
+}
+function olCanStartBattle() {
+  if (OL.players.length < 2) return false;
+  const guards = OL.players.filter(p => p.role === "guard").length;
+  const esc = OL.players.length - guards;
+  return guards >= 1 && guards <= 2 && esc >= 1;
+}
+function olBroadcastBattleSetup() {
+  olBroadcast({
+    t: "battle_setup",
+    timeLimit: OL.battleTimeLimit,
+    roles: OL.battleRoles,
+    players: OL.players.map(olPublicLobbyPlayer)
+  });
+}
+function olGoBattleSetup() {
+  if (!OL.isHost || !olCanGoModeSelect()) { sound(180, 0.18); return false; }
+  OL.olMode = "battle";
+  OL.phase = "battle_setup";
+  OL.battleSetupCursor = 0;
+  olEnsureBattleRoles();
+  olBroadcastBattleSetup();
+  sound(660, 0.06);
+  return true;
+}
+function olCycleBattleTime() {
+  if (!OL.isHost) return;
+  const ci = BATTLE_TIME_OPTIONS.indexOf(OL.battleTimeLimit);
+  OL.battleTimeLimit = BATTLE_TIME_OPTIONS[(ci + 1) % BATTLE_TIME_OPTIONS.length];
+  olBroadcastBattleSetup();
+  sound(660, 0.05);
 }
 function olGenCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -2943,6 +3089,7 @@ function olMakePlayerObj(id, name, skin, isCpu) {
     item: null, laps: 0, scoreTimer: 0, miss: 0, deathT: 0, deathType: "", deathReason: "",
     deathAnimT: 0, deathAnimActive: false, target: 1,
     cpuDirX: 0, cpuDirY: 0, cpuHoldT: 0, cpuSeed: Math.random() * 100, cpuStyle: (Math.random() * 3) | 0,
+    role: "escapee", alertPts: 0, trapCd: 0, trapCds: [0, 0, 0, 0, 0], captures: 0, cpuTrapT: 1.5,
     vote: null, ready: false, title: "", pc: DEFAULT_PLATE, pf: "",
     in: { l: 0, r: 0, u: 0, d: 0 }
   };
@@ -2981,7 +3128,8 @@ function olCreateRoom() {
     conn.on("close", () => {
       OL.conns.delete(conn.peer);
       OL.players = OL.players.filter(p => p.id !== conn.peer);
-      olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+      if (OL.phase === "battle_setup") { olEnsureBattleRoles(); olBroadcastBattleSetup(); }
+      else olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
     });
   });
   peer.on("error", err => {
@@ -3042,7 +3190,8 @@ function olHandleHostMsg(fromId, msg) {
     p.pc = olNormPlateColor(msg.pc);
     p.pf = olSanitizeFav(msg.pf);
     OL.players.push(p);
-    olBroadcast({ t: "lobby", mode: OL.olMode, players: OL.players.map(olPublicLobbyPlayer) });
+    if (OL.phase === "battle_setup") { olEnsureBattleRoles(); olBroadcastBattleSetup(); }
+    else olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
   } else if (msg.t === "skin") {
     const p = OL.players.find(x => x.id === fromId);
     if (p) { p.skin = msg.skin; olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) }); }
@@ -3059,7 +3208,10 @@ function olHandleHostMsg(fromId, msg) {
     OL.conns.forEach(c => { if (c && c.open && c.peer === fromId) { try { c.send({ t: "pong", ts: msg.ts }); } catch (e) {} } });
   } else if (msg.t === "useItem") {
     const p = OL.players.find(x => x.id === fromId);
-    if (p && p.alive && OL.phase === "play") olUseItem(p);
+    if (p && p.alive && OL.phase === "play" && !(OL.olMode === "battle" && p.role === "guard")) olUseItem(p);
+  } else if (msg.t === "placeTrap") {
+    const p = OL.players.find(x => x.id === fromId);
+    if (p && OL.phase === "play" && OL.olMode === "battle") olPlaceTrap(p, msg.idx | 0, msg.tx, msg.ty);
   } else if (msg.t === "pressP") {
     const p = OL.players.find(x => x.id === fromId);
     if (p) olHandlePressP(p);
@@ -3069,7 +3221,7 @@ function olHandleHostMsg(fromId, msg) {
   }
 }
 function olPublicLobbyPlayer(p) {
-  return { id: p.id, name: p.name, skin: p.skin, ready: p.ready, vote: p.vote, isCpu: !!p.isCpu, title: p.title || "", pc: p.pc || DEFAULT_PLATE, pf: p.pf || "" };
+  return { id: p.id, name: p.name, skin: p.skin, ready: p.ready, vote: p.vote, isCpu: !!p.isCpu, role: p.role || "escapee", title: p.title || "", pc: p.pc || DEFAULT_PLATE, pf: p.pf || "" };
 }
 function olGetAvailableCpuSkins() {
   return isSecretSkinUnlocked() ? SKIN_LIST.slice() : SKIN_LIST.filter(s => s !== "s");
@@ -3128,7 +3280,7 @@ function olBuildCpuSlotNames(humansCount) {
   }
   return names;
 }
-function olSyncCpuPlayers() {
+function olSyncCpuPlayers(silent) {
   if (!OL.isHost) return;
   const humans = OL.players.filter(p => !p.isCpu);
   const nextPlayers = humans.slice();
@@ -3147,17 +3299,18 @@ function olSyncCpuPlayers() {
     }
   }
   OL.players = nextPlayers;
-  olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+  if (!silent) olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
 }
 // ---- 状態の軽量パック（プレイヤーは必要な項目だけを配列で送る）
 const PK = ["x", "y", "face", "moving", "alive", "hasReviveOmen", "reviveUsed", "speedT", "shieldT", "stunT", "flashBlindT", "item", "laps",
-  "scoreTimer", "miss", "deathT", "deathType", "deathReason", "deathAnimT", "deathAnimActive", "target", "vote", "ready", "reviveBeamT"];
-const PK_T100 = { speedT: 1, shieldT: 1, stunT: 1, flashBlindT: 1, scoreTimer: 1, deathT: 1, deathAnimT: 1, reviveBeamT: 1 };
+  "scoreTimer", "miss", "deathT", "deathType", "deathReason", "deathAnimT", "deathAnimActive", "target", "vote", "ready", "reviveBeamT", "role", "alertPts", "trapCd", "trapCds", "captures"];
+const PK_T100 = { speedT: 1, shieldT: 1, stunT: 1, flashBlindT: 1, scoreTimer: 1, deathT: 1, deathAnimT: 1, reviveBeamT: 1, alertPts: 1, trapCd: 1 };
 function olPackPlayer(p) {
   const a = [];
   for (const k of PK) {
     let v = p[k];
     if (v === undefined) v = null;
+    else if (Array.isArray(v)) v = v.map(x => Math.round((x || 0) * 10));
     else if (typeof v === "number") v = (k === "x" || k === "y") ? Math.round(v) : (PK_T100[k] ? Math.round(v * 100) : v);
     a.push(v);
   }
@@ -3177,7 +3330,8 @@ function olApplyPacked(arr) {
     if (!o) continue;
     for (let j = 0; j < PK.length; j++) {
       const k = PK[j]; let v = a[j];
-      if (typeof v === "number" && PK_T100[k]) v /= 100;
+      if (k === "trapCds" && Array.isArray(v)) v = v.map(x => (x || 0) / 10);
+      else if (typeof v === "number" && PK_T100[k]) v /= 100;
       if (k === "x") o.ax = v; else if (k === "y") o.ay = v; else o[k] = v;
     }
     if (!o._init || Math.hypot(o.ax - o.x, o.ay - o.y) > 240) { o.x = o.ax; o.y = o.ay; o._init = true; }
@@ -3199,11 +3353,16 @@ function olGuestStep(dt) {
   const playing = OL.phase === "play" && !OL.fr;
   for (const o of OL.players) {
     if (o.ax === undefined) continue;
-    if (playing) for (const k of ["speedT", "shieldT", "stunT", "flashBlindT", "scoreTimer"]) if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+    if (playing) {
+      for (const k of ["speedT", "shieldT", "stunT", "flashBlindT", "scoreTimer", "trapCd"]) if (o[k] > 0) o[k] = Math.max(0, o[k] - dt);
+      if (Array.isArray(o.trapCds)) for (let ti = 0; ti < o.trapCds.length; ti++) if (o.trapCds[ti] > 0) o.trapCds[ti] = Math.max(0, o.trapCds[ti] - dt);
+    }
     if (o.id === OL.myId && playing && o.alive && !(o.stunT > 0) && !o.deathAnimActive) {
       const rx = dir.r - dir.l, ry = dir.d - dir.u, len = Math.hypot(rx, ry) || 1, mv = (rx || ry) ? 1 : 0;
-      const sp = SPEED * (o.speedT > 0 ? 1.6 : 1), vx = rx / len * sp * mv, vy = ry / len * sp * mv;
-      const pb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      const isGuard = OL.olMode === "battle" && o.role === "guard";
+      const sp = isGuard ? PATROL_SPEED : SPEED * (o.speedT > 0 ? 1.6 : 1);
+      const vx = rx / len * sp * mv, vy = ry / len * sp * mv;
+      const pb = (OL.olMode === "survival" || OL.olMode === "battle") ? SURV_BOX : SCORE_BOX;
       o.x = Math.max(pb.x0, Math.min(pb.x1, o.x + vx * dt));
       o.y = Math.max(pb.y0, Math.min(pb.y1, o.y + vy * dt));
       o.moving = mv > 0;
@@ -3222,6 +3381,7 @@ function olGuestStep(dt) {
     for (const e of arr) if (e.ax !== undefined) { e.x += (e.ax - e.x) * kk; e.y += (e.ay - e.y) * kk; }
   }
   if (OL.bullets) for (const b of OL.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
+  if (playing && OL.olMode === "battle" && OL.battleTimeLeft > 0) OL.battleTimeLeft = Math.max(0, OL.battleTimeLeft - dt);
 }
 function olDrawAudioHint() {
   if (!ac || ac.state === "running" || isMuted) return;
@@ -3281,8 +3441,17 @@ function olHandleGuestMsg(msg) {
   } else if (msg.t === "mode_select") {
     OL.phase = "mode_select";
     OL.olMode = msg.mode || OL.olMode;
-    OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+    OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : (OL.olMode === "battle" ? 2 : 0);
+  } else if (msg.t === "battle_setup") {
+    OL.phase = "battle_setup";
+    OL.olMode = "battle";
+    OL.battleTimeLimit = msg.timeLimit || 120;
+    OL.battleRoles = msg.roles || {};
+    if (Array.isArray(msg.players)) olApplyRoster(msg.players);
   } else if (msg.t === "start") {
+    if (msg.mode) OL.olMode = msg.mode;
+    if (msg.btl) { OL.battleTimeLimit = msg.btl; OL.battleTimeLeft = msg.btl; }
+    OL.battleWinnerTeam = null;
     OL.phase = "countdown";
     OL.cd = 3;
     OL.elapsed = 0;
@@ -3306,6 +3475,10 @@ function olHandleGuestMsg(msg) {
     OL.level = msg.level;
     OL.globalInvT = msg.globalInvT;
     OL.winnerId = msg.winnerId;
+    if (msg.mode) OL.olMode = msg.mode;
+    if (msg.bt !== undefined) OL.battleTimeLeft = msg.bt;
+    if (msg.btl !== undefined) OL.battleTimeLimit = msg.btl;
+    if (msg.bwt !== undefined) OL.battleWinnerTeam = msg.bwt;
     OL.msg = msg.msg || "";
     OL.fr = !!msg.fr;
     OL.fxFlash = Math.max(OL.fxFlash, msg.fxFlash || 0);
@@ -3345,7 +3518,7 @@ function olHandleGuestMsg(msg) {
 }
 function olStartMatch() {
   if (!OL.isHost) return;
-  olSyncCpuPlayers();
+  olSyncCpuPlayers(true);
   OL.phase = "countdown";
   OL.cd = 3;
   OL.elapsed = 0;
@@ -3360,13 +3533,26 @@ function olStartMatch() {
   OL.vsAchAwarded = false;
   OL.itemTimer = 3.5;
   OL.omenTimer = 14.0;
-  OL.msg = OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！最後まで生き残れ！";
-  OL.soldiers = [{ chaser: true, x: W * 0.5, y: F.y0, grace: 1.5 }];
-  OL.shooters = [
-    { x: W * 0.3, y: 128, t: 0, aim: null, flash: 0 },
-    { x: W * 0.7, y: H - 18, t: -0.8, aim: null, flash: 0 }
-  ];
+  const isBattle = OL.olMode === "battle";
+  if (isBattle) {
+    olEnsureBattleRoles();
+    OL.battleTimeLeft = OL.battleTimeLimit || 120;
+    OL.battleWinnerTeam = null;
+    OL.trapCursor = 0;
+    OL.msg = "監視VS脱北！ 鬼は全員捕まえろ！ 脱北者は時間まで生き残れ！";
+    OL.soldiers = [];
+    OL.shooters = [];
+  } else {
+    OL.msg = OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！最後まで生き残れ！";
+    OL.soldiers = [{ chaser: true, x: W * 0.5, y: F.y0, grace: 1.5 }];
+    OL.shooters = [
+      { x: W * 0.3, y: 128, t: 0, aim: null, flash: 0 },
+      { x: W * 0.7, y: H - 18, t: -0.8, aim: null, flash: 0 }
+    ];
+  }
   OL.bullets = []; OL.mines = []; OL.patrols = []; OL.dogs = []; OL.lights = []; OL.items = [];
+  const battleGuardCount = isBattle ? OL.players.filter(p => p.role === "guard").length : 0;
+  let gSpawnIdx = 0, eSpawnIdx = 0;
   OL.players.forEach((p, idx) => {
     p.alive = true;
     p.hasReviveOmen = false;
@@ -3385,27 +3571,54 @@ function olStartMatch() {
     p.cpuFreqY = 0.56 + ((idx + 2) % 4) * 0.18;
     p.cpuItemRange = [640, 260, 380, 460][idx % 4];
     p.vote = null;
-    if (OL.olMode === "survival") {
+    p.trapCd = 0; p.trapCds = [0, 0, 0, 0, 0]; p.captures = 0; p.cpuTrapT = 1.6 + Math.random() * 1.0;
+    if (isBattle) {
+      if (p.role === "guard") {
+        p.alertPts = battleGuardCount >= 2 ? 35 : 45;
+        p.x = W * 0.62 + (gSpawnIdx % 2) * 140;
+        p.y = (F.y0 + F.y1) / 2 + (gSpawnIdx === 0 ? -45 : 45) * (battleGuardCount >= 2 ? 1 : 0);
+        p.face = -1;
+        gSpawnIdx++;
+      } else {
+        p.alertPts = 0;
+        p.x = SURV_BOX.x0 + 55 + (eSpawnIdx % 2) * 52;
+        p.y = SURV_BOX.y0 + 48 + (eSpawnIdx * 72) % (SURV_BOX.y1 - SURV_BOX.y0 - 70);
+        p.face = 1;
+        eSpawnIdx++;
+      }
+    } else if (OL.olMode === "survival") {
       p.x = SURV_BOX.x0 + 90 + (idx % 2) * 260 + (idx >= 2 ? 420 : 0);
       p.y = SURV_BOX.y0 + 55 + ((idx * 55) % (SURV_BOX.y1 - SURV_BOX.y0 - 90));
+      p.face = 1;
     } else {
       p.x = LX[0] + (idx % 2) * 26;
       p.y = F.y0 + 50 + ((idx * 55) % (F.y1 - F.y0 - 80));
+      p.face = 1;
     }
-    p.face = 1;
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員Cキー曲（選択曲より優先）
   OL.bgmIdx = (Math.random() * BGM_POOL_N) | 0; // それ以外は選べる曲(隠し曲除く)からランダム（全員同じ曲）
   if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
-  olBroadcast({ t: "start", mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
+  olBroadcast({ t: "start", mode: OL.olMode, btl: OL.battleTimeLimit, mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
-function olKillPlayer(p, reason, type, force) {
+function olKillPlayer(p, reason, type, force, killerId) {
   if (!p.alive || (!force && OL.globalInvT > 0)) return;
-  if ((type || "caught") === "caught" && p.stunT > 0 && p.stunnedBy && p.stunnedBy !== p.id) {
-    olAwardVsAch(p.stunnedBy, "vs_otori");
+  if (OL.olMode === "battle" && p.role === "guard") return; // 監視側(鬼)は罠や敵で脱落しない
+  if (OL.olMode === "battle") {
+    if (killerId) {
+      const k = OL.players.find(x => x.id === killerId);
+      if (k && k.role === "guard") {
+        k.captures = (k.captures || 0) + 1;
+        k.alertPts = Math.min(BATTLE_POINT_MAX, (k.alertPts || 0) + 15);
+      }
+    }
+  } else {
+    if ((type || "caught") === "caught" && p.stunT > 0 && p.stunnedBy && p.stunnedBy !== p.id) {
+      olAwardVsAch(p.stunnedBy, "vs_otori");
+    }
+    if (p.item) olAwardVsAch(p.id, "vs_mottai"); // アイテムを持ったまま死亡
   }
-  if (p.item) olAwardVsAch(p.id, "vs_mottai"); // アイテムを持ったまま死亡
   p.alive = false;
   p.deathT = OL.elapsed;
   p.deathType = type || "caught";
@@ -3445,13 +3658,20 @@ function olCheckSurvivalEnd() {
   if (OL.phase !== "play" && OL.phase !== "reviving") return;
   const alive = OL.players.filter(p => p.alive);
   const isScore = OL.olMode === "scoreattack";
-  const shouldEnd = isScore ? (alive.length === 0 || olScoreLeadEnds()) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0));
+  const isBattle = OL.olMode === "battle";
+  const aliveEsc = isBattle ? OL.players.filter(p => p.role !== "guard" && p.alive) : [];
+  const timeUp = isBattle && (OL.battleTimeLeft || 0) <= 0;
+  const shouldEnd = isBattle ? (aliveEsc.length === 0 || timeUp) : (isScore ? (alive.length === 0 || olScoreLeadEnds()) : ((OL.players.length >= 2 && alive.length <= 1) || (OL.players.length === 1 && alive.length === 0)));
   if (shouldEnd) {
     OL.freeze = true;
     const dying = OL.players.some(p => !p.alive && p.deathAnimActive);
-    const canRevive = OL.players.some(p => !p.alive && p.hasReviveOmen && !p.reviveUsed);
+    const canRevive = !isBattle && OL.players.some(p => !p.alive && p.hasReviveOmen && !p.reviveUsed);
     if (dying || canRevive) return;
-    if (isScore) {
+    if (isBattle) {
+      OL.battleWinnerTeam = aliveEsc.length > 0 ? "escapee" : "guard";
+      const winPlayer = OL.players.find(p => p.role === OL.battleWinnerTeam);
+      OL.winnerId = winPlayer ? winPlayer.id : null;
+    } else if (isScore) {
       OL.winnerId = olGetScoreWinnerId();
     } else {
       OL.winnerId = (OL.players.length >= 2 && alive.length === 1) ? alive[0].id : null;
@@ -3487,21 +3707,100 @@ function olUseItem(p) {
     OL.bullets = [];
     for (const h of OL.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
     for (const d of OL.dogs) { d.mode = "rest"; d.t = 0; }
-    // 他プレイヤーを1秒スタン＋白い目くらまし
-    for (const other of OL.players) {
-      if (other.id !== p.id && other.alive) {
-        other.stunT = Math.max(other.stunT, 1.0);
-        other.flashBlindT = Math.max(other.flashBlindT, 1.0);
-        other.stunnedBy = p.id;
+    if (OL.olMode === "battle") {
+      for (const pat of OL.patrols) pat.stunT = Math.max(pat.stunT || 0, 1.0);
+      for (const other of OL.players) {
+        if (other.role === "guard" && other.alive) {
+          other.stunT = Math.max(other.stunT, 1.0);
+          other.flashBlindT = Math.max(other.flashBlindT, 1.0);
+          other.stunnedBy = p.id;
+        }
       }
+      OL.msg = p.name + ": 💨 閃光炸裂！(監視側1秒スタン)";
+    } else {
+      // 他プレイヤーを1秒スタン＋白い目くらまし
+      for (const other of OL.players) {
+        if (other.id !== p.id && other.alive) {
+          other.stunT = Math.max(other.stunT, 1.0);
+          other.flashBlindT = Math.max(other.flashBlindT, 1.0);
+          other.stunnedBy = p.id;
+        }
+      }
+      OL.msg = p.name + ": 💨 閃光炸裂！(他プレイヤー1秒スタン)";
     }
-    OL.msg = p.name + ": 💨 閃光炸裂！(他プレイヤー1秒スタン)";
     olBroadcast({ t: "sfx", kind: "tone", f: 1400, d: 0.2 });
   }
+}
+function olPlaceTrap(p, idx, tx, ty) {
+  if (OL.olMode !== "battle" || OL.phase !== "play" || OL.freeze) return false;
+  if (!p || !p.alive || p.role !== "guard" || p.stunT > 0) return false;
+  const def = BATTLE_TRAP_DEFS[idx];
+  if (!def) return false;
+  if (!Array.isArray(p.trapCds)) p.trapCds = [0, 0, 0, 0, 0];
+  if ((p.alertPts || 0) < def.cost || (p.trapCd || 0) > 0 || (p.trapCds[idx] || 0) > 0) return false;
+  const px = (typeof tx === "number" && isFinite(tx)) ? tx : p.x;
+  const py = (typeof ty === "number" && isFinite(ty)) ? ty : p.y;
+  if (def.type === "mine") {
+    while (OL.mines.length >= def.cap) OL.mines.shift();
+    const mx = Math.max(SURV_BOX.x0 + 24, Math.min(SURV_BOX.x1 - 24, px));
+    const my = Math.max(F.y0 + 14, Math.min(F.y1 - 14, py));
+    OL.mines.push({ x: mx, y: my, grace: 1.2 });
+    olBroadcast({ t: "sfx", kind: "tone", f: 340, d: 0.08 });
+    sound(340, 0.08);
+  } else if (def.type === "patrol") {
+    while (OL.patrols.length >= def.cap) OL.patrols.shift();
+    const x = Math.max(180, Math.min(W - 180, px));
+    const y = Math.max(F.y0 + 10, Math.min(F.y1 - 10, py));
+    OL.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * PATROL_SPEED, grace: 1.5, stunT: 0 });
+    olBroadcast({ t: "sfx", kind: "tone", f: 420, d: 0.1 });
+    sound(420, 0.1);
+  } else if (def.type === "dog") {
+    while (OL.dogs.length >= def.cap) OL.dogs.shift();
+    const x = Math.max(180, Math.min(W - 180, px));
+    const y = Math.max(F.y0 + 10, Math.min(F.y1 - 10, py));
+    OL.dogs.push({ x, y, vx: (Math.random() < 0.5 ? 1 : -1) * 70, mode: "idle", t: 0, ux: 1, uy: 0, grace: 1.5, stunT: 0 });
+    olBroadcast({ t: "sfx", kind: "tone", f: 220, d: 0.14 });
+    sound(220, 0.14);
+  } else if (def.type === "shooter") {
+    while (OL.shooters.length >= def.cap) OL.shooters.shift();
+    const top = OL.shooters.filter(h => h.y < H / 2).length, bot = OL.shooters.length - top;
+    const up = top === bot ? (p.y < (F.y0 + F.y1) / 2) : top < bot;
+    let sx = Math.max(220, Math.min(W - 220, px));
+    const same = OL.shooters.filter(h => (h.y < H / 2) === up);
+    if (same.some(h => Math.abs(h.x - sx) < 48)) {
+      sx = Math.max(220, Math.min(W - 220, sx + (sx > W / 2 ? -64 : 64)));
+    }
+    OL.shooters.push({ x: sx, y: up ? 128 : H - 18, t: 0, aim: null, flash: 0 });
+    olBroadcast({ t: "sfx", kind: "tone", f: 560, d: 0.1 });
+    sound(560, 0.1);
+  } else if (def.type === "missile") {
+    if (OL.lights.length >= def.cap) return false;
+    let mtx = px, mty = py;
+    if (typeof tx !== "number") {
+      const aliveEsc = OL.players.filter(o => o.role !== "guard" && o.alive);
+      if (aliveEsc.length > 0) {
+        let best = aliveEsc[0], bd = 1e9;
+        for (const es of aliveEsc) { const d = Math.hypot(es.x - p.x, es.y - p.y); if (d < bd) { bd = d; best = es; } }
+        mtx = best.x; mty = best.y;
+      }
+    }
+    mtx = Math.max(150, Math.min(W - 150, mtx));
+    mty = Math.max(F.y0 + 18, Math.min(F.y1 - 18, mty));
+    const side = Math.random() < 0.5 ? -260 : 260;
+    OL.lights.push({ state: "fly", t: 1.9, flyDur: 1.9, tx: mtx, ty: mty, sx: mtx + side, sy: -120, x: mtx + side, y: -120, r: 142.5, grace: 0, owner: p.id });
+    olBroadcast({ t: "sfx", kind: "tone", f: 520, d: 0.14 });
+    sound(520, 0.14);
+  }
+  p.alertPts = Math.max(0, (p.alertPts || 0) - def.cost);
+  p.trapCds[idx] = def.cd;
+  p.trapCd = 0.35;
+  OL.msg = p.name + " が " + def.icon + def.label + " を配置！";
+  return true;
 }
 function olHandlePressP(p) {
   // 試合終了判定で凍結中（スコアアタック・サバイバル共通）でも、死亡者は「復活の兆し」を使える
   const frozenRevive = OL.freeze && !p.alive;
+  if (OL.olMode === "battle" && p && p.role === "guard") return;
   if (OL.phase === "play" && (!OL.freeze || frozenRevive)) {
     if (p.alive) {
       // 生存中のPキー：自決
@@ -3583,7 +3882,7 @@ function olUpdate(dt) {
     if (OL.cd <= 0) {
       OL.phase = "play";
       OL.cd = 0;
-      OL.msg = OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！";
+      OL.msg = OL.olMode === "battle" ? "監視VS脱北！ 鬼は全員捕まえろ！ 脱北者は時間まで生き残れ！" : (OL.olMode === "scoreattack" ? "最多回数を目指せ！" : "サバイバル開始！");
     }
   } else if (OL.phase === "cutin" && OL.cutin) {
     OL.cutin.t += dt;
@@ -3635,9 +3934,18 @@ function olUpdate(dt) {
       if (OL.freezeT >= 2.6) {
         const alive = OL.players.filter(p => p.alive);
         const isScore = OL.olMode === "scoreattack";
+        const isBattle = OL.olMode === "battle";
+        const aliveEsc = isBattle ? OL.players.filter(p => p.role !== "guard" && p.alive) : [];
         const dyingNow = OL.players.some(p => !p.alive && p.deathAnimActive);
-        if (!dyingNow && (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1))) {
-          OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
+        const endNow = isBattle ? (aliveEsc.length === 0 || (OL.battleTimeLeft || 0) <= 0) : (isScore ? (alive.length === 0 || olScoreLeadEnds()) : (alive.length <= 1));
+        if (!dyingNow && endNow) {
+          if (isBattle) {
+            OL.battleWinnerTeam = aliveEsc.length > 0 ? "escapee" : "guard";
+            const winPlayer = OL.players.find(p => p.role === OL.battleWinnerTeam);
+            OL.winnerId = winPlayer ? winPlayer.id : null;
+          } else {
+            OL.winnerId = isScore ? olGetScoreWinnerId() : (alive.length === 1 ? alive[0].id : null);
+          }
           OL.phase = "result";
           OL.resultCutinT = 0;
           OL.fanfarePlayed = true;
@@ -3652,9 +3960,20 @@ function olUpdate(dt) {
     OL.elapsed += dt;
     if (OL.globalInvT > 0) OL.globalInvT = Math.max(0, OL.globalInvT - dt);
 
-    // 20秒ごとにレベルアップして敵増加 (Lv.2〜5の周期強化)
+    // 監視VS脱北モード：制限時間カウントとレベル自動増援停止
+    const isBattleMode = OL.olMode === "battle";
+    const battleGuardCount = isBattleMode ? Math.max(1, OL.players.filter(p => p.role === "guard").length) : 0;
+    const battleRegen = battleGuardCount >= 2 ? 3.2 : 4.8;
+    if (isBattleMode) {
+      OL.battleTimeLeft = Math.max(0, (OL.battleTimeLeft || 0) - dt);
+      if (OL.battleTimeLeft <= 0) {
+        olCheckSurvivalEnd();
+        return;
+      }
+    }
+    // 20秒ごとにレベルアップして敵増加 (Lv.2〜5の周期強化 / 監視VS脱北では無効)
     const newLv = Math.floor(OL.elapsed / 20) + 1;
-    if (newLv > OL.level) {
+    if (!isBattleMode && newLv > OL.level) {
       OL.level = newLv;
       const cycle = ((OL.level - 2) % 4) + 2; // 2, 3, 4, 5
       OL.msg = "レベル " + OL.level + "！ 敵が増援！";
@@ -3713,12 +4032,38 @@ function olUpdate(dt) {
         olBroadcast({ t: "sfx", kind: "tone", f: 880, d: 0.12 });
         if (olScoreLeadEnds()) olCheckSurvivalEnd();
       }
-      const sp = SPEED * (p.speedT > 0 ? 1.6 : 1);
+      const isGuard = isBattleMode && p.role === "guard";
+      if (isGuard) {
+        p.alertPts = Math.min(BATTLE_POINT_MAX, (p.alertPts || 0) + battleRegen * dt);
+        if (p.trapCd > 0) p.trapCd = Math.max(0, p.trapCd - dt);
+        if (!Array.isArray(p.trapCds)) p.trapCds = [0, 0, 0, 0, 0];
+        for (let ti = 0; ti < p.trapCds.length; ti++) if (p.trapCds[ti] > 0) p.trapCds[ti] = Math.max(0, p.trapCds[ti] - dt);
+      }
+      const sp = isGuard ? PATROL_SPEED : SPEED * (p.speedT > 0 ? 1.6 : 1);
       let dx = 0, dy = 0;
-      if (p.isCpu) {
+      if (p.isCpu && isGuard) {
+        const aliveEsc = OL.players.filter(o => o.role !== "guard" && o.alive);
+        let tgt = null, minD = 1e9;
+        for (const es of aliveEsc) { const d = Math.hypot(es.x - p.x, es.y - p.y); if (d < minD) { minD = d; tgt = es; } }
+        if (tgt) {
+          const ex = tgt.x - p.x, ey = tgt.y - p.y, el = Math.hypot(ex, ey) || 1;
+          dx = (ex / el) * sp * dt; dy = (ey / el) * sp * dt;
+        }
+        p.cpuTrapT = (p.cpuTrapT || 1.5) - dt;
+        if (p.cpuTrapT <= 0 && tgt) {
+          p.cpuTrapT = 2.0 + Math.random() * 1.8;
+          let chosen = -1;
+          if (minD > 260 && OL.lights.length < 2 && p.alertPts >= 50 && Math.random() < 0.55) chosen = 4;
+          else if (OL.shooters.length < 3 && p.alertPts >= 30 && Math.random() < 0.5) chosen = 3;
+          else if (OL.dogs.length < 1 && p.alertPts >= 35 && Math.random() < 0.55) chosen = 2;
+          else if (OL.patrols.length < 2 && p.alertPts >= 25 && Math.random() < 0.55) chosen = 1;
+          else if (OL.mines.length < 6 && p.alertPts >= 15) chosen = 0;
+          if (chosen >= 0) olPlaceTrap(p, chosen);
+        }
+      } else if (p.isCpu) {
         const style = p.cpuStyle || 0;
         const seed = p.cpuSeed || 0;
-        const bounds = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+        const bounds = (OL.olMode === "survival" || isBattleMode) ? SURV_BOX : SCORE_BOX;
         let ax = 0, ay = 0;
 
         // 個別化されたアイテム探索（他のプレイヤーの方が明らかに近いアイテムは譲ることで固まりを防止）
@@ -3739,7 +4084,7 @@ function olUpdate(dt) {
           }
         }
 
-        if (OL.olMode === "survival") {
+        if (OL.olMode === "survival" || isBattleMode) {
           // サバイバルモード：各CPUが固有の縄張り・軌道・警戒距離で動き、分散して生存を目指す
           if (bestIt) {
             const pull = style === 0 ? 1.35 : 0.95;
@@ -3771,6 +4116,27 @@ function olUpdate(dt) {
           for (const b of OL.bullets) {
             const dxb = p.x - b.x, dyb = p.y - b.y, d = Math.hypot(dxb, dyb) || 1;
             if (d < 155) { ax += (dxb / d) * (155 - d) * 3.2; ay += (dyb / d) * (155 - d) * 3.2; }
+          }
+          if (isBattleMode) {
+            for (const gd of OL.players) {
+              if (gd.role !== "guard" || !gd.alive) continue;
+              const dxg = p.x - gd.x, dyg = p.y - gd.y, dg = Math.hypot(dxg, dyg) || 1;
+              if (dg < 280) { ax += (dxg / dg) * (280 - dg) * 3.2; ay += (dyg / dg) * (280 - dg) * 3.2; }
+            }
+            for (const pat of OL.patrols) {
+              const dxp = p.x - pat.x, dyp = p.y - pat.y, dp = Math.hypot(dxp, dyp) || 1;
+              if (dp < 170) { ax += (dxp / dp) * (170 - dp) * 2.8; ay += (dyp / dp) * (170 - dp) * 2.8; }
+            }
+            for (const dg0 of OL.dogs) {
+              const dxd = p.x - dg0.x, dyd = p.y - dg0.y, dd = Math.hypot(dxd, dyd) || 1;
+              const dr = (dg0.mode === "wind" || dg0.mode === "dash") ? 280 : 180;
+              if (dd < dr) { ax += (dxd / dd) * (dr - dd) * 3.2; ay += (dyd / dd) * (dr - dd) * 3.2; }
+            }
+            for (const lt of OL.lights) {
+              if (lt.state !== "fly") continue;
+              const dxl = p.x - lt.tx, dyl = p.y - lt.ty, dl = Math.hypot(dxl, dyl) || 1;
+              if (dl < lt.r + 50) { ax += (dxl / dl) * (lt.r + 50 - dl) * 4.2; ay += (dyl / dl) * (lt.r + 50 - dl) * 4.2; }
+            }
           }
           const pad = 42;
           if (p.x < bounds.x0 + pad) ax += (bounds.x0 + pad - p.x) * 5.0;
@@ -3825,7 +4191,14 @@ function olUpdate(dt) {
         const cl = Math.hypot(p.cpuDirX, p.cpuDirY) || 1;
         dx = (p.cpuDirX / cl) * sp * dt;
         dy = (p.cpuDirY / cl) * sp * dt;
-        if (p.item && Math.random() < 0.008) olUseItem(p);
+        if (p.item) {
+          let wantUse = Math.random() < 0.008;
+          if (isBattleMode) {
+            const nearG = OL.players.some(o => o.role === "guard" && o.alive && Math.hypot(o.x - p.x, o.y - p.y) < (p.item === "flash" ? 160 : 210));
+            wantUse = nearG || Math.random() < 0.004;
+          }
+          if (wantUse) olUseItem(p);
+        }
       } else {
         const rx = p.in.r - p.in.l, ry = p.in.d - p.in.u;
         const len = Math.hypot(rx, ry) || 1;
@@ -3846,7 +4219,7 @@ function olUpdate(dt) {
         p.kbvy = 0;
       }
       // サバイバルは白い四角（SURV_BOX）、スコアアタックは左右ライン内側（SCORE_BOX）に制限
-      const pb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      const pb = (OL.olMode === "survival" || isBattleMode) ? SURV_BOX : SCORE_BOX;
       p.x = Math.max(pb.x0, Math.min(pb.x1, p.x + dx));
       p.y = Math.max(pb.y0, Math.min(pb.y1, p.y + dy));
     }
@@ -3863,20 +4236,20 @@ function olUpdate(dt) {
           if (a.shieldT > 0) {
             b.kbvx = nx * 1100;
             b.kbvy = ny * 900;
-            const kbb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+            const kbb = (OL.olMode === "survival" || isBattleMode) ? SURV_BOX : SCORE_BOX;
             b.x = Math.max(kbb.x0, Math.min(kbb.x1, b.x + nx * 22));
             b.y = Math.max(kbb.y0, Math.min(kbb.y1, b.y + ny * 18));
             bounced = true;
-            olAwardVsAch(a.id, "vs_boyo");
+            if (!isBattleMode) olAwardVsAch(a.id, "vs_boyo");
           }
           if (b.shieldT > 0) {
             a.kbvx = -nx * 1100;
             a.kbvy = -ny * 900;
-            const kba = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+            const kba = (OL.olMode === "survival" || isBattleMode) ? SURV_BOX : SCORE_BOX;
             a.x = Math.max(kba.x0, Math.min(kba.x1, a.x - nx * 22));
             a.y = Math.max(kba.y0, Math.min(kba.y1, a.y - ny * 18));
             bounced = true;
-            olAwardVsAch(b.id, "vs_boyo");
+            if (!isBattleMode) olAwardVsAch(b.id, "vs_boyo");
           }
           if (bounced) {
             sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45);
@@ -3889,13 +4262,14 @@ function olUpdate(dt) {
     // プレイヤー同士の通常衝突: すり抜け防止＋反発
     // 正面衝突=歩いてきた側同士が少し反発 / 後ろ(横)からぶつかった=ぶつかられた側が反発
     {
-      const cb = OL.olMode === "survival" ? SURV_BOX : SCORE_BOX;
+      const cb = (OL.olMode === "survival" || isBattleMode) ? SURV_BOX : SCORE_BOX;
       const MIN_D = 34, WALK_T = 40;
       for (const q of OL.players) if (q.bumpCd > 0) q.bumpCd = Math.max(0, q.bumpCd - dt);
       for (let i = 0; i < OL.players.length; i++) {
         for (let j = i + 1; j < OL.players.length; j++) {
           const a = OL.players[i], b = OL.players[j];
           if (!a.alive || !b.alive) continue;
+          if (isBattleMode && a.role !== b.role) continue; // 鬼と脱北者の接触は捕獲判定を優先
           let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
           if (d >= MIN_D) continue;
           if (d < 0.001) { const ang = Math.random() * Math.PI * 2; dx = Math.cos(ang); dy = Math.sin(ang); d = 1; }
@@ -3936,9 +4310,9 @@ function olUpdate(dt) {
       const t = ITEM_TYPES[(Math.random() * ITEM_TYPES.length) | 0];
       OL.items.push({ x: 200 + Math.random() * (W - 400), y: F.y0 + 18 + Math.random() * (F.y1 - F.y0 - 36), type: t, life: 16 });
     }
-    // 低確率で対戦専用「復活の兆し」が出現
-    OL.omenTimer -= dt;
-    if (OL.omenTimer <= 0) {
+    // 低確率で対戦専用「復活の兆し」が出現（監視VS脱北では無効）
+    if (!isBattleMode) OL.omenTimer -= dt;
+    if (!isBattleMode && OL.omenTimer <= 0) {
       OL.omenTimer = 18 + Math.random() * 12;
       if (Math.random() < 0.35 && !OL.items.some(it => it.type === "revive_omen")) {
         OL.items.push({ x: 220 + Math.random() * (W - 440), y: F.y0 + 24 + Math.random() * (F.y1 - F.y0 - 48), type: "revive_omen", life: 18 });
@@ -3949,7 +4323,7 @@ function olUpdate(dt) {
       it.life -= dt;
       if (it.life <= 0) { OL.items.splice(i, 1); continue; }
       for (const p of OL.players) {
-        if (!p.alive) continue;
+        if (!p.alive || (isBattleMode && p.role === "guard")) continue;
         if (Math.hypot(p.x - it.x, p.y - it.y) < 28) {
           if (it.type === "revive_omen") {
             p.hasReviveOmen = true;
@@ -3984,22 +4358,113 @@ function olUpdate(dt) {
         }
       }
     }
+    const targetList = isBattleMode ? aliveList.filter(p => p.role !== "guard") : aliveList;
+    // 監視VS脱北：鬼(プレイヤー操作)の捕獲判定
+    if (isBattleMode) {
+      for (const gd of aliveList) {
+        if (gd.role !== "guard" || gd.stunT > 0) continue;
+        for (const es of targetList) {
+          if (es.alive && es.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(es.x - gd.x, es.y - gd.y) < 22) {
+            olKillPlayer(es, gd.name + " に捕まった！", "caught", false, gd.id);
+          }
+        }
+      }
+    }
     // 地雷
-    for (const m of OL.mines) {
+    for (let mi = OL.mines.length - 1; mi >= 0; mi--) {
+      const m = OL.mines[mi];
       m.grace = Math.max(0, m.grace - dt);
       if (m.grace > 0) continue;
-      for (const p of OL.players) {
-        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 16) olKillPlayer(p, "地雷を踏んだ！", "mine");
+      let blown = false;
+      for (const p of targetList) {
+        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - m.x, p.y - m.y) < 16) {
+          olKillPlayer(p, "地雷を踏んだ！", "mine");
+          blown = true;
+          break;
+        }
+      }
+      if (blown && isBattleMode) OL.mines.splice(mi, 1);
+    }
+    // 見回り兵（オンライン版：監視VS脱北で配置）
+    for (const pat of OL.patrols) {
+      pat.grace = Math.max(0, (pat.grace || 0) - dt);
+      if (pat.stunT > 0) pat.stunT = Math.max(0, pat.stunT - dt);
+      if (pat.grace > 0 || pat.stunT > 0) continue;
+      pat.y += pat.vy * dt;
+      if (pat.y < F.y0 || pat.y > F.y1) { pat.vy = -pat.vy; pat.y = Math.max(F.y0, Math.min(F.y1, pat.y)); }
+      for (const p of targetList) {
+        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - pat.x, p.y - pat.y) < 22) {
+          olKillPlayer(p, "見回りの兵士に見つかった！", "caught");
+        }
+      }
+    }
+    // 軍用犬（オンライン版：1人プレイ準拠）
+    for (const d of OL.dogs) {
+      d.grace = Math.max(0, (d.grace || 0) - dt);
+      if (d.grace > 0) continue;
+      d.t += dt;
+      if (d.mode === "idle") {
+        d.x += d.vx * dt; if (d.x < 200 || d.x > W - 200) d.vx = -d.vx;
+        if (d.t > 0.8 && targetList.length > 0) {
+          let best = null, bd = 300;
+          for (const p of targetList) {
+            if (!p.alive || p.shieldT > 0 || OL.globalInvT > 0) continue;
+            const dist = Math.hypot(p.x - d.x, p.y - d.y);
+            if (dist < bd) { bd = dist; best = p; }
+          }
+          if (best) {
+            d.mode = "wind"; d.t = 0;
+            const dx = best.x - d.x, dy = best.y - d.y, l = Math.hypot(dx, dy) || 1;
+            d.ux = dx / l; d.uy = dy / l;
+            sound(200, 0.12); olBroadcast({ t: "sfx", kind: "tone", f: 200, d: 0.12 });
+          }
+        }
+      } else if (d.mode === "wind") {
+        if (d.t > 0.5) { d.mode = "dash"; d.t = 0; }
+      } else if (d.mode === "dash") {
+        d.x += d.ux * 420 * dt; d.y += d.uy * 420 * dt;
+        if (d.t > 0.7) { d.mode = "rest"; d.t = 0; }
+      } else if (d.t > 1.0) {
+        d.mode = "idle"; d.t = 0;
+      }
+      d.x = Math.max(120, Math.min(W - 120, d.x)); d.y = Math.max(F.y0, Math.min(F.y1, d.y));
+      for (const p of targetList) {
+        if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - d.x, p.y - d.y) < 18) {
+          olKillPlayer(p, "軍用犬に噛まれた！", "caught");
+        }
+      }
+    }
+    // ミサイル（OL.lights 流用）
+    for (let li = OL.lights.length - 1; li >= 0; li--) {
+      const L = OL.lights[li];
+      L.t -= dt;
+      if (L.state === "fly") {
+        const k = 1 - Math.max(0, L.t) / (L.flyDur || 1.9);
+        L.x = L.sx + (L.tx - L.sx) * k; L.y = L.sy + (L.ty - L.sy) * k;
+        if (L.t <= 0) {
+          L.state = "boom"; L.t = 0.55;
+          OL.fxFlash = Math.max(OL.fxFlash, 0.25);
+          playExplosion(); olBroadcast({ t: "sfx", kind: "boom" });
+          for (const p of targetList) {
+            if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - L.tx, p.y - L.ty) < L.r) {
+              olKillPlayer(p, "ミサイルで吹き飛ばされた！", "mine");
+              if (OL.olMode === "battle" && p.role !== "guard" && !p.alive) olAwardVsAch(L.owner, "vs_tepodon");
+            }
+          }
+        }
+      } else if (L.state === "boom" && L.t <= 0) {
+        OL.lights.splice(li, 1);
       }
     }
     // 狙撃兵
-    const cd = Math.max(1.4, 2.8 - 0.12 * OL.level);
+    const cd = isBattleMode ? 2.4 : Math.max(1.4, 2.8 - 0.12 * OL.level);
     for (const h of OL.shooters) {
       h.flash = Math.max(0, h.flash - dt);
-      if (aliveList.length === 0) continue;
+      const validT = targetList.filter(p => p.alive);
+      if (validT.length === 0) { h.aim = null; continue; }
       h.t += dt;
       if (!h.aim && h.t >= cd - 0.6 && h.t < cd) {
-        const tgt = aliveList[(Math.random() * aliveList.length) | 0];
+        const tgt = validT[(Math.random() * validT.length) | 0];
         h.aim = { x: tgt.x, y: tgt.y - 12 };
       }
       if (h.t >= cd && h.aim) {
@@ -4010,7 +4475,7 @@ function olUpdate(dt) {
     }
     for (const b of OL.bullets) {
       b.x += b.vx * dt; b.y += b.vy * dt;
-      for (const p of OL.players) {
+      for (const p of targetList) {
         if (p.alive && p.shieldT <= 0 && OL.globalInvT <= 0 && Math.hypot(p.x - b.x, p.y - (b.y + 12)) < 14) {
           olKillPlayer(p, "撃たれた！", "shot");
         }
@@ -4026,7 +4491,8 @@ function olUpdate(dt) {
     OL.syncAccum = 0;
     OL.stateN = (OL.stateN || 0) + 1;
     const pkt = {
-      t: "state", n: OL.stateN, phase: OL.phase, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
+      t: "state", n: OL.stateN, phase: OL.phase, mode: OL.olMode, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
+      bt: Math.round((OL.battleTimeLeft || 0) * 100) / 100, btl: OL.battleTimeLimit || 120, bwt: OL.battleWinnerTeam || null,
       globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
       p: OL.players.map(olPackPlayer),
       soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
@@ -4069,6 +4535,18 @@ function olDrawSkinAt(x, y, skin, face, walk, moving, scale) {
   g.restore();
 }
 
+function olDrawDog(d) {
+  const f = d.mode === "dash" ? (d.ux >= 0 ? 1 : -1) : (d.vx >= 0 ? 1 : -1), x = d.x, y = d.y + 18, hot = d.mode === "wind" || d.mode === "dash";
+  const sw = Math.sin(performance.now() / (d.mode === "dash" ? 40 : 160)) * (d.mode === "rest" || d.mode === "wind" ? 0 : 4);
+  g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 18, 4, 0, 0, 7); g.fill();
+  g.fillStyle = "#2f2218"; g.fillRect(x - 12 + sw, y - 9, 4, 9); g.fillRect(x - 5 - sw, y - 9, 4, 9); g.fillRect(x + 3 + sw, y - 9, 4, 9); g.fillRect(x + 9 - sw, y - 9, 4, 9);
+  g.fillStyle = "#4a3626"; g.fillRect(x - 15, y - 21, 30, 13);
+  g.fillRect(f > 0 ? x + 11 : x - 23, y - 29, 12, 11);
+  g.fillStyle = "#2f2218"; g.fillRect(f > 0 ? x + 12 : x - 20, y - 33, 4, 5); g.fillRect(f > 0 ? x + 18 : x - 26, y - 22, 6, 4);
+  g.fillRect(f > 0 ? x - 21 : x + 15, y - 21, 6, 3);
+  g.fillStyle = hot ? "#f22" : "#fff"; g.fillRect(f > 0 ? x + 19 : x - 21, y - 26, 3, 3);
+  if (d.mode === "wind") { g.fillStyle = "#f33"; g.font = "bold 24px monospace"; g.textAlign = "center"; g.fillText("!", x, y - 42); }
+}
 function olDraw() {
   if (OL.phase === "lobby") {
     g.fillStyle = "#161c28"; g.fillRect(0, 0, W, H);
@@ -4155,16 +4633,17 @@ function olDraw() {
     g.fillStyle = "#cfd8e3"; g.font = "15px monospace";
     g.fillText(OL.isHost ? "遊ぶルールを選んでください" : "ホストがモードを選択中...", W / 2, 108);
     const cards = [
-      { idx: 0, x: W / 2 - 330, y: 140, w: 300, h: 150, title: "サバイバル", sub: "白い四角の中で生き残れ！", sub2: "最後の1人になるまで勝負" },
-      { idx: 1, x: W / 2 + 30,  y: 140, w: 300, h: 150, title: "スコアアタック", sub: "左右のラインを往復！", sub2: "より多く往復した人の勝ち" }
+      { idx: 0, mode: "survival",    col: "#1f6f3b", x: 90,  y: 140, w: 320, h: 150, title: "サバイバル",     sub: "白い四角の中で生き残れ！",   sub2: "最後の1人になるまで勝負" },
+      { idx: 1, mode: "scoreattack", col: "#2b6cb0", x: 440, y: 140, w: 320, h: 150, title: "スコアアタック", sub: "左右のラインを往復！",       sub2: "より多く往復した人の勝ち" },
+      { idx: 2, mode: "battle",      col: "#9b2c2c", x: 790, y: 140, w: 320, h: 150, title: "監視VS脱北",     sub: "見張り兵vs脱北者！",   sub2: "鬼1vs脱北者3 / 鬼2vs脱北者2 対応" }
     ];
     for (const c of cards) {
-      const foc = OL.isHost ? (OL.modeSelectCursor === c.idx) : (OL.olMode === (c.idx === 0 ? "survival" : "scoreattack"));
-      g.fillStyle = foc ? (c.idx === 0 ? "#1f6f3b" : "#2b6cb0") : "#1e2432";
+      const foc = OL.isHost ? (OL.modeSelectCursor === c.idx) : (OL.olMode === c.mode);
+      g.fillStyle = foc ? c.col : "#1e2432";
       g.strokeStyle = foc ? "#ffe04a" : "#556";
       g.lineWidth = foc ? 4 : 2;
       g.fillRect(c.x, c.y, c.w, c.h); g.strokeRect(c.x, c.y, c.w, c.h);
-      g.fillStyle = "#fff"; g.font = "bold 26px monospace";
+      g.fillStyle = "#fff"; g.font = "bold 24px monospace";
       g.fillText((foc ? "▶ " : "") + c.title, c.x + c.w / 2, c.y + 58);
       g.fillStyle = foc ? "#ffe04a" : "#9aa8c7"; g.font = "14px monospace";
       g.fillText(c.sub, c.x + c.w / 2, c.y + 96);
@@ -4172,7 +4651,7 @@ function olDraw() {
       g.fillText(c.sub2, c.x + c.w / 2, c.y + 122);
     }
     if (OL.isHost) {
-      const backFoc = OL.modeSelectCursor === 2;
+      const backFoc = OL.modeSelectCursor === 3;
       g.fillStyle = backFoc ? "#7a2929" : "#252c3d";
       g.strokeStyle = backFoc ? "#ffe04a" : "#778"; g.lineWidth = backFoc ? 3 : 1.5;
       g.fillRect(W / 2 - 110, 322, 220, 40); g.strokeRect(W / 2 - 110, 322, 220, 40);
@@ -4181,6 +4660,75 @@ function olDraw() {
     }
     g.fillStyle = "#aaa"; g.font = "12px monospace";
     g.fillText("A/D・←→: 選択　Space/Enter: 決定・開始　Esc: もどる　クリック操作可", W / 2, H - 16);
+    return;
+  }
+
+  if (OL.phase === "battle_setup") {
+    g.fillStyle = "#161c28"; g.fillRect(0, 0, W, H);
+    const guardsN = OL.players.filter(p => p.role === "guard").length;
+    const escN = OL.players.length - guardsN;
+    g.fillStyle = "#ff8080"; g.textAlign = "center"; g.font = "bold 30px monospace";
+    g.fillText("監視VS脱北  役割・ルール設定", W / 2, 48);
+    g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
+    g.fillText("現在: 鬼(監視側) " + guardsN + "人 vs 脱北者 " + escN + "人  /  制限時間 " + OL.battleTimeLimit + "秒", W / 2, 76);
+    g.fillStyle = "#cfd8e3"; g.font = "13px monospace";
+    g.fillText(OL.isHost ? "各カードをクリック/決定で「鬼 / 脱北者」を切替できます（鬼は1〜2人）" : "ホストが役割と制限時間を設定中...", W / 2, 98);
+
+    const n = OL.players.length;
+    const boxW = 240, gap = 20, boxH = 148;
+    const startX = W / 2 - (n * boxW + Math.max(0, n - 1) * gap) / 2;
+    OL.players.forEach((p, idx) => {
+      const bx = startX + idx * (boxW + gap), by = 112;
+      const isG = p.role === "guard";
+      const foc = OL.isHost && OL.battleSetupCursor === idx;
+      g.fillStyle = isG ? "#3d1c22" : "#1c3330";
+      g.strokeStyle = foc ? "#ffe04a" : (isG ? "#ff5c5c" : "#4eff8a");
+      g.lineWidth = foc ? 4 : 2;
+      g.fillRect(bx, by, boxW, boxH); g.strokeRect(bx, by, boxW, boxH);
+      if (isG) {
+        drawChar(bx + boxW / 2, by + 84, { walk: 0, moving: false, face: 1,
+          body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+      } else {
+        olDrawSkinAt(bx + boxW / 2, by + 86, p.skin, 1, 0, false, 0.72);
+      }
+      g.fillStyle = isG ? "#ff6b6b" : "#4eff8a";
+      g.font = "bold 16px monospace"; g.textAlign = "center";
+      g.fillText(isG ? "👮 監視側 (鬼)" : "🏃 脱北者側", bx + boxW / 2, by + 110);
+      g.fillStyle = "#fff"; g.font = "bold 15px monospace";
+      g.fillText(p.name + (p.isCpu ? " [CPU]" : (p.id === OL.myId ? " (あなた)" : "")), bx + boxW / 2, by + 134);
+    });
+
+    if (OL.isHost) {
+      const presetBtns = [
+        { idx: 4, x: W / 2 - 335, y: 274, w: 210, h: 36, label: "鬼1・ランダム", disabled: false },
+        { idx: 5, x: W / 2 - 105, y: 274, w: 210, h: 36, label: "鬼2・ランダム", disabled: OL.players.length < 3 },
+        { idx: 6, x: W / 2 + 125, y: 274, w: 210, h: 36, label: "制限時間: " + OL.battleTimeLimit + "秒", disabled: false }
+      ];
+      for (const b of presetBtns) {
+        const foc = OL.battleSetupCursor === b.idx;
+        g.fillStyle = b.disabled ? "#1c2029" : (foc ? "#2b4a7a" : "#252c3d");
+        g.strokeStyle = b.disabled ? "#445" : (foc ? "#ffe04a" : "#778");
+        g.lineWidth = foc ? 3 : 1.5;
+        g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = b.disabled ? "#6e7a94" : "#fff"; g.font = "bold 15px monospace";
+        g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 23);
+      }
+      const actionBtns = [
+        { idx: 7, x: W / 2 - 225, y: 320, w: 215, h: 42, label: "▶ 対戦スタート", col: "#1f6f3b", disabled: !olCanStartBattle() },
+        { idx: 8, x: W / 2 + 10,  y: 320, w: 215, h: 42, label: "← モード選択へ", col: "#7a2929", disabled: false }
+      ];
+      for (const b of actionBtns) {
+        const foc = OL.battleSetupCursor === b.idx;
+        g.fillStyle = b.disabled ? "#1c2029" : (foc ? b.col : "#252c3d");
+        g.strokeStyle = b.disabled ? "#445" : (foc ? "#ffe04a" : "#778");
+        g.lineWidth = foc ? 3 : 1.5;
+        g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = b.disabled ? "#6e7a94" : "#fff"; g.font = "bold 16px monospace";
+        g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 27);
+      }
+    }
+    g.fillStyle = "#aaa"; g.font = "12px monospace";
+    g.fillText("鬼は 十字キー選択＋[Space]（[1〜5]キー・クリック可）で配置！", W / 2, H - 14);
     return;
   }
 
@@ -4213,6 +4761,100 @@ function olDraw() {
     g.fillStyle = "#5ed66b"; g.beginPath(); g.ellipse(W * 0.25, H + 30, 460, 170, 0, 0, 7); g.fill();
     g.fillStyle = "#43bd54"; g.beginPath(); g.ellipse(W * 0.75, H + 40, 480, 165, 0, 0, 7); g.fill();
 
+    const isBattle = OL.olMode === "battle";
+    if (isBattle) {
+      const winTeam = OL.battleWinnerTeam === "guard" ? "guard" : "escapee";
+      const guardWon = winTeam === "guard";
+      const winTxt = guardWon ? "監視側 (鬼) の勝ち！" : "脱北者側 の勝ち！";
+      if ((OL.resultCutinT || 0) < 1.6) {
+        g.fillStyle = "rgba(0,0,0,0.72)"; g.fillRect(0, 0, W, H);
+        const slide = Math.min(1, (OL.resultCutinT || 0) / 0.18);
+        g.fillStyle = guardWon ? "#9b2c2c" : "#1f6f3b"; g.fillRect(0, H / 2 - 58, W * slide, 116);
+        g.fillStyle = "#ffd84a"; g.fillRect(0, H / 2 - 58, W * slide, 6); g.fillRect(0, H / 2 + 52, W * slide, 6);
+        g.fillStyle = "#fff"; g.strokeStyle = "#111"; g.lineWidth = 7;
+        g.textAlign = "center"; g.font = "bold 46px serif";
+        g.strokeText(winTxt, W / 2, H / 2 + 16);
+        g.fillText(winTxt, W / 2, H / 2 + 16);
+        return;
+      }
+      g.fillStyle = "#fff"; g.strokeStyle = guardWon ? "#7f1d1d" : "#14532d"; g.lineWidth = 6;
+      g.textAlign = "center"; g.font = "bold 38px monospace";
+      g.strokeText("★ " + winTxt + " ★", W / 2, 58);
+      g.fillText("★ " + winTxt + " ★", W / 2, 58);
+      const n = Math.max(1, OL.players.length);
+      const gap = Math.min(260, (W - 160) / n);
+      const baseX = W / 2 - ((n - 1) * gap) / 2;
+      OL.players.forEach((p, idx) => {
+        const px = baseX + idx * gap, py = 240;
+        const isG = p.role === "guard";
+        const isWin = p.role === winTeam;
+        if (isG) {
+          drawChar(px, py, { walk: isWin ? performance.now() / 160 : 0, moving: isWin, face: 1,
+            body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+        } else if (p.alive) {
+          olDrawSkinAt(px, py, p.skin, 1, isWin ? performance.now() / 160 : 0, isWin, isWin ? 1.25 : 1.08);
+        } else {
+          g.fillStyle = "#7a828f"; g.strokeStyle = "#444c57"; g.lineWidth = 3;
+          g.beginPath(); g.roundRect(px - 28, py - 74, 56, 74, [24, 24, 4, 4]); g.fill(); g.stroke();
+          g.fillStyle = "#565e6b"; g.fillRect(px - 36, py - 8, 72, 12);
+          g.fillStyle = "#333"; g.font = "bold 18px serif"; g.textAlign = "center";
+          g.fillText("RIP", px, py - 34);
+        }
+        if (isWin) {
+          g.fillStyle = "#ffd84a"; g.strokeStyle = "#a66a00"; g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(px - 18, py - 84); g.lineTo(px - 20, py - 106); g.lineTo(px - 7, py - 95);
+          g.lineTo(px, py - 112); g.lineTo(px + 7, py - 95); g.lineTo(px + 20, py - 106);
+          g.lineTo(px + 18, py - 84); g.closePath(); g.fill(); g.stroke();
+          g.fillStyle = "#e02020"; g.font = "bold 16px monospace"; g.textAlign = "center";
+          g.fillText("WIN!", px, py - 120);
+        }
+        drawNamePlate(px, py + 8, 184, 42, {
+          name: p.name, title: p.isCpu ? "" : olSanitizeTitle(p.title),
+          color: p.isCpu ? "silver" : olNormPlateColor(p.pc), fav: p.isCpu ? "" : olSanitizeFav(p.pf)
+        });
+        g.textAlign = "center"; g.font = "bold 14px monospace";
+        g.fillStyle = isG ? "#991b1b" : "#166534";
+        const sub = isG ? ("[鬼] 捕獲 " + (p.captures || 0) + "人") : (p.alive ? "[脱北者] 生還！" : "[脱北者] 捕獲...");
+        g.fillText(sub, px, py + 68);
+        if (p.vote === "rematch") {
+          g.fillStyle = "#157a2a"; g.font = "bold 12px monospace";
+          g.fillText("もう一度待機中…", px, py + 86);
+        }
+      });
+      const rBtns = [
+        { idx: 0, x: W / 2 - 220, y: 342, w: 205, h: 42, label: "もう一度対戦" },
+        { idx: 1, x: W / 2 + 15,  y: 342, w: 205, h: 42, label: "やめる" }
+      ];
+      for (const b of rBtns) {
+        const foc = !OL.quitConfirmOpen && OL.resultCursor === b.idx;
+        g.fillStyle = foc ? (b.idx === 0 ? "#1f6f3b" : "#b91c1c") : "#252c3d";
+        g.strokeStyle = foc ? "#ffe04a" : "#fff"; g.lineWidth = foc ? 4 : 2;
+        g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+        g.fillStyle = "#fff"; g.font = "bold 17px monospace";
+        g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 27);
+      }
+      if (OL.quitConfirmOpen) {
+        g.fillStyle = "rgba(0,0,0,0.68)"; g.fillRect(0, 0, W, H);
+        g.fillStyle = "#1e2432"; g.strokeStyle = "#ffd84a"; g.lineWidth = 3;
+        g.fillRect(W / 2 - 210, H / 2 - 80, 420, 160); g.strokeRect(W / 2 - 210, H / 2 - 80, 420, 160);
+        g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center";
+        g.fillText("本当に終了しますか？", W / 2, H / 2 - 24);
+        const cBtns = [
+          { idx: 0, x: W / 2 - 150, y: H / 2 + 14, w: 130, h: 42, label: "はい" },
+          { idx: 1, x: W / 2 + 20,  y: H / 2 + 14, w: 130, h: 42, label: "いいえ" }
+        ];
+        for (const b of cBtns) {
+          const foc = OL.quitConfirmCursor === b.idx;
+          g.fillStyle = foc ? (b.idx === 0 ? "#b91c1c" : "#1f6f3b") : "#334";
+          g.strokeStyle = foc ? "#ffe04a" : "#889"; g.lineWidth = foc ? 3 : 1.5;
+          g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
+          g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+          g.fillText((foc ? "▶ " : "") + b.label, b.x + b.w / 2, b.y + 27);
+        }
+      }
+      return;
+    }
     const isScore = OL.olMode === "scoreattack";
     const rankedList = OL.players.slice().sort((a, b) => isScore
       ? (((b.laps || 0) - (a.laps || 0)) || ((b.deathT || 0) - (a.deathT || 0)))
@@ -4340,9 +4982,9 @@ function olDraw() {
   g.fillStyle = "#fff"; g.font = "bold 12px monospace"; g.textAlign = "center"; g.fillText("共同警備区域", W / 2, 114);
   g.fillStyle = "#b9b9b3"; g.fillRect(W / 2 - 8, 126, 16, H - 144);
   // サバイバルモードは白い四角で囲まれたエリアを表示
-  if (OL.olMode === "survival") {
+  if (OL.olMode === "survival" || OL.olMode === "battle") {
     g.save();
-    g.strokeStyle = "#ffffff";
+    g.strokeStyle = OL.olMode === "battle" ? "#ffd8a8" : "#ffffff";
     g.lineWidth = 6;
     g.strokeRect(SURV_BOX.x0, SURV_BOX.y0, SURV_BOX.x1 - SURV_BOX.x0, SURV_BOX.y1 - SURV_BOX.y0);
     g.restore();
@@ -4360,8 +5002,37 @@ function olDraw() {
 
   // 地雷
   for (const m of OL.mines) {
+    if (m.grace > 0 && Math.floor(m.grace * 10) % 2) continue;
     g.fillStyle = "#5a4a38"; g.beginPath(); g.ellipse(m.x, m.y + 18, 12, 6, 0, 0, 7); g.fill();
     g.fillStyle = "#333"; g.beginPath(); g.ellipse(m.x, m.y + 16, 8, 4, 0, 0, 7); g.fill();
+    if (m.grace > 0 || (OL.olMode === "battle" && Math.floor(performance.now() / 300) % 2)) {
+      g.fillStyle = m.grace > 0 ? "#ff0" : "#f22"; g.fillRect(m.x - 2, m.y + 13, 4, 4);
+    }
+  }
+  // ミサイル
+  for (const L of OL.lights) {
+    if (L.state === "fly") {
+      const k = 1 - Math.max(0, L.t) / (L.flyDur || 1.9), bl = Math.floor(performance.now() / (L.t < 0.5 ? 60 : 120)) % 2 === 0;
+      g.save();
+      g.fillStyle = bl ? "rgba(255, 40, 40, 0.36)" : "rgba(255, 180, 40, 0.16)"; g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.fill();
+      g.strokeStyle = bl ? "#ff3333" : "#ffaa22"; g.lineWidth = bl ? 3.5 : 2; g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.stroke();
+      g.strokeStyle = "#fff"; g.lineWidth = 2; g.beginPath(); g.ellipse(L.tx, L.ty + 14, Math.max(6, L.r * (1 - k)), Math.max(6, L.r * (1 - k)) * 0.55, 0, 0, 7); g.stroke();
+      g.strokeStyle = bl ? "#fff" : "#f33"; g.beginPath(); g.moveTo(L.tx - 12, L.ty + 14); g.lineTo(L.tx + 12, L.ty + 14); g.moveTo(L.tx, L.ty + 2); g.lineTo(L.tx, L.ty + 26); g.stroke();
+      g.restore();
+      const ang = Math.atan2(L.ty - L.sy, L.tx - L.sx);
+      g.save(); g.translate(L.x, L.y); g.rotate(ang);
+      g.fillStyle = bl ? "#ffea4a" : "#ff7a1f"; g.beginPath(); g.moveTo(-22, 0); g.lineTo(-42 - Math.random() * 12, -5); g.lineTo(-42 - Math.random() * 12, 5); g.closePath(); g.fill();
+      g.fillStyle = "#d9d9d9"; g.fillRect(-20, -6, 30, 12);
+      g.fillStyle = "#e02020"; g.beginPath(); g.moveTo(10, -6); g.lineTo(24, 0); g.lineTo(10, 6); g.closePath(); g.fill();
+      g.fillStyle = "#666"; g.beginPath(); g.moveTo(-18, -6); g.lineTo(-26, -13); g.lineTo(-10, -6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-18, 6); g.lineTo(-26, 13); g.lineTo(-10, 6); g.closePath(); g.fill();
+      g.restore();
+    } else if (L.state === "boom") {
+      const bt = 0.55 - Math.max(0, L.t), a = Math.max(0, L.t / 0.55), r = L.r * (0.65 + (bt / 0.55) * 0.65);
+      const gr = g.createRadialGradient(L.tx, L.ty, 8, L.tx, L.ty, r);
+      gr.addColorStop(0, "rgba(255,255,220," + a + ")"); gr.addColorStop(0.45, "rgba(255,130,20," + (a * 0.9) + ")"); gr.addColorStop(1, "rgba(200,30,0,0)");
+      g.fillStyle = gr; g.beginPath(); g.arc(L.tx, L.ty, r, 0, 7); g.fill();
+      g.strokeStyle = "rgba(255,255,255," + (a * 0.8) + ")"; g.lineWidth = 4; g.beginPath(); g.arc(L.tx, L.ty, r * 1.1, 0, 7); g.stroke();
+    }
   }
   // アイテム（「復活の兆し」含む）
   for (const it of OL.items) {
@@ -4427,7 +5098,18 @@ function olDraw() {
         g.stroke();
       }
     }
-    olDrawSkinAt(p.x, p.y + 18, p.skin, p.face, p.walk, p.moving, 1.0);
+    if (OL.olMode === "battle" && p.role === "guard") {
+      g.save();
+      g.strokeStyle = p.id === OL.myId ? "#ffe04a" : "#ff4444";
+      g.fillStyle = "rgba(255,40,40,0.22)";
+      g.lineWidth = 2.5;
+      g.beginPath(); g.ellipse(p.x, p.y + 18, 22, 9, 0, 0, 7); g.fill(); g.stroke();
+      g.restore();
+      drawChar(p.x, p.y + 18, { walk: p.walk || 0, moving: !!p.moving, face: p.face || 1,
+        body: "#9b2c2c", dark: "#681818", pants: "#2f2424", boots: "#111", skin: "#f0c9a0", hat: "#4a1c1c", hatDark: "#2d0e0e", peak: true });
+    } else {
+      olDrawSkinAt(p.x, p.y + 18, p.skin, p.face, p.walk, p.moving, 1.0);
+    }
     if (p.reviveBeamT > 0) {
       const lt = 0.85 - p.reviveBeamT;
       const beamAlpha = lt < 0.25 ? (lt / 0.25) * 0.8 : Math.max(0, (0.85 - lt) / 0.6) * 0.8;
@@ -4456,14 +5138,25 @@ function olDraw() {
       g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center";
       g.fillText("★スタン", p.x, p.y - 44);
     }
-    g.fillStyle = p.id === OL.myId ? "#4eff8a" : "#fff";
+    const isBattleGuard = OL.olMode === "battle" && p.role === "guard";
+    g.fillStyle = isBattleGuard ? "#ff8080" : (p.id === OL.myId ? "#4eff8a" : "#fff");
     g.font = "bold 12px monospace"; g.textAlign = "center";
-    g.fillText(p.name + (p.hasReviveOmen ? " ✨" : ""), p.x, p.y - 54);
+    g.fillText((isBattleGuard ? "[鬼] " : "") + p.name + (p.hasReviveOmen ? " ✨" : ""), p.x, p.y - 54);
   }
   // 敵
   for (const o of OL.soldiers) {
     drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: true, face: 1,
       body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
+  }
+  for (const pat of OL.patrols) {
+    if (pat.grace > 0 && Math.floor(pat.grace * 10) % 2) continue;
+    drawChar(pat.x, pat.y + 18, { walk: performance.now() / 100, moving: pat.grace <= 0 && !(pat.stunT > 0), face: pat.vy > 0 ? 1 : -1,
+      body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+    if (pat.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", pat.x, pat.y - 34); }
+  }
+  for (const d of OL.dogs) {
+    if (d.grace > 0 && Math.floor(d.grace * 10) % 2) continue;
+    olDrawDog(d);
   }
   for (const h of OL.shooters) {
     if (h.aim) {
@@ -4480,16 +5173,66 @@ function olDraw() {
   // 上部HUD
   const me = OL.players.find(p => p.id === OL.myId);
   g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56);
-  g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 17px monospace";
-  g.fillText((OL.olMode === "scoreattack" ? "[オンライン・スコアアタック]" : "[オンライン・サバイバル]") + " 部屋:" + OL.roomCode + "  生存:" + OL.players.filter(p => p.alive).length + "/" + OL.players.length, 12, 24);
-  g.font = "13px monospace";
-  g.fillStyle = me && me.hasReviveOmen ? "#ff77ff" : "#aaa";
-  g.fillText(me && me.hasReviveOmen ? "✨ 復活の兆し 所持中 (死亡時Pキーで発動)" : "復活の兆し: なし", 12, 46);
-  g.textAlign = "center"; g.fillStyle = me && me.item ? ITEM_DEF[me.item].color : "#888";
-  g.font = "bold 15px monospace";
-  g.fillText(me && me.item ? ITEM_DEF[me.item].icon + " " + ITEM_DEF[me.item].name + " [Space]" : "アイテムなし", W / 2 + 120, 34);
-  g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace";
-  g.fillText("Lv." + OL.level + "  " + fmtTime(OL.elapsed), W - 12, 34);
+  if (OL.olMode === "battle") {
+    const guardsN = OL.players.filter(p => p.role === "guard").length;
+    const escAll = OL.players.filter(p => p.role !== "guard");
+    const escAlive = escAll.filter(p => p.alive).length;
+    const amGuard = me && me.role === "guard";
+    g.textAlign = "left"; g.font = "bold 15px monospace";
+    g.fillStyle = amGuard ? "#ff8080" : "#4eff8a";
+    g.fillText("[監視VS脱北] " + (amGuard ? "鬼" : "脱北者") + "  脱北者:" + escAlive + "/" + escAll.length + " 鬼:" + guardsN, 12, 22);
+    if (amGuard) {
+      const pts = Math.floor(me.alertPts || 0);
+      g.fillStyle = "#ffd84a"; g.font = "bold 13px monospace";
+      g.fillText("警戒PT: " + pts + "/" + BATTLE_POINT_MAX, 12, 42);
+      g.fillStyle = "#333"; g.fillRect(145, 32, 160, 10);
+      g.fillStyle = pts >= 50 ? "#ff8844" : "#ffd84a"; g.fillRect(145, 32, 160 * Math.min(1, pts / BATTLE_POINT_MAX), 10);
+      const cnts = [OL.mines.length, OL.patrols.length, OL.dogs.length, OL.shooters.length, OL.lights.length];
+      BATTLE_TRAP_DEFS.forEach((def, idx) => {
+        const bx = 345 + idx * 129, by = 6, bw = 124, bh = 44;
+        const sel = idx === (OL.trapCursor || 0);
+        const onSlotCd = Array.isArray(me.trapCds) && (me.trapCds[idx] || 0) > 0;
+        const capBlocked = def.type === "missile" && cnts[idx] >= def.cap;
+        const ok = pts >= def.cost && !capBlocked && !(me.trapCd > 0) && !onSlotCd && !(me.stunT > 0);
+        g.fillStyle = sel ? (ok ? "#3d4f72" : "#2d2a38") : (ok ? "#2d3b55" : "#1a1f2b");
+        g.strokeStyle = sel ? "#ffffff" : (ok ? "#ffd84a" : "#556");
+        g.lineWidth = sel ? 3 : (ok ? 2 : 1);
+        g.fillRect(bx, by, bw, bh); g.strokeRect(bx, by, bw, bh);
+        if (sel) {
+          g.fillStyle = "#ffe04a";
+          g.beginPath(); g.moveTo(bx + bw / 2 - 5, by + bh + 5); g.lineTo(bx + bw / 2 + 5, by + bh + 5); g.lineTo(bx + bw / 2, by + bh); g.closePath(); g.fill();
+        }
+        g.textAlign = "center";
+        g.fillStyle = sel ? "#ffe04a" : (ok ? "#fff" : "#778"); g.font = "bold 12px monospace";
+        g.fillText((sel ? "▶" : "") + "[" + def.key + "] " + def.icon + def.label, bx + bw / 2, by + 18);
+        g.fillStyle = onSlotCd ? "#ffd84a" : (capBlocked ? "#f66" : (cnts[idx] >= def.cap ? "#ffaa44" : (pts >= def.cost ? "#4eff8a" : "#aaa")));
+        g.font = "bold 11px monospace";
+        g.fillText(onSlotCd ? ("CT " + me.trapCds[idx].toFixed(1) + "s") : ("PT:" + def.cost + "  " + cnts[idx] + "/" + def.cap), bx + bw / 2, by + 35);
+      });
+    } else {
+      g.fillStyle = "#ccc"; g.font = "12px monospace";
+      g.fillText("部屋:" + OL.roomCode + "  制限時間まで逃げ切れ！", 12, 44);
+      g.textAlign = "center"; g.fillStyle = me && me.item ? ITEM_DEF[me.item].color : "#888";
+      g.font = "bold 15px monospace";
+      g.fillText(me && me.item ? ITEM_DEF[me.item].icon + " " + ITEM_DEF[me.item].name + " [Space]" : "アイテムなし", W / 2 + 120, 34);
+    }
+    const rem = Math.max(0, OL.battleTimeLeft || 0);
+    g.textAlign = "right";
+    g.fillStyle = rem <= 15 && blink ? "#ff4444" : "#fff";
+    g.font = "bold 20px monospace";
+    g.fillText("残り " + fmtTime(Math.ceil(rem)), W - 12, 34);
+  } else {
+    g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 17px monospace";
+    g.fillText((OL.olMode === "scoreattack" ? "[オンライン・スコアアタック]" : "[オンライン・サバイバル]") + " 部屋:" + OL.roomCode + "  生存:" + OL.players.filter(p => p.alive).length + "/" + OL.players.length, 12, 24);
+    g.font = "13px monospace";
+    g.fillStyle = me && me.hasReviveOmen ? "#ff77ff" : "#aaa";
+    g.fillText(me && me.hasReviveOmen ? "✨ 復活の兆し 所持中 (死亡時Pキーで発動)" : "復活の兆し: なし", 12, 46);
+    g.textAlign = "center"; g.fillStyle = me && me.item ? ITEM_DEF[me.item].color : "#888";
+    g.font = "bold 15px monospace";
+    g.fillText(me && me.item ? ITEM_DEF[me.item].icon + " " + ITEM_DEF[me.item].name + " [Space]" : "アイテムなし", W / 2 + 120, 34);
+    g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+    g.fillText("Lv." + OL.level + "  " + fmtTime(OL.elapsed), W - 12, 34);
+  }
   if (OL.olMode === "scoreattack") {
     const corners = [
       { x: 16, y: 80, align: "left" },
@@ -4652,19 +5395,19 @@ addEventListener("keydown", e => {
     if (!OL.isHost) return;
     if (k === "arrowleft" || k === "a") {
       e.preventDefault();
-      OL.modeSelectCursor = OL.modeSelectCursor === 2 ? 0 : (OL.modeSelectCursor ^ 1);
+      OL.modeSelectCursor = OL.modeSelectCursor === 3 ? 0 : (OL.modeSelectCursor + 2) % 3;
       sound(520, 0.04);
     } else if (k === "arrowright" || k === "d") {
       e.preventDefault();
-      OL.modeSelectCursor = OL.modeSelectCursor === 2 ? 1 : (OL.modeSelectCursor ^ 1);
+      OL.modeSelectCursor = OL.modeSelectCursor === 3 ? 2 : (OL.modeSelectCursor + 1) % 3;
       sound(520, 0.04);
     } else if (k === "arrowdown" || k === "s") {
       e.preventDefault();
-      OL.modeSelectCursor = 2;
+      OL.modeSelectCursor = 3;
       sound(520, 0.04);
     } else if (k === "arrowup" || k === "w") {
       e.preventDefault();
-      OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : 0;
+      OL.modeSelectCursor = OL.olMode === "scoreattack" ? 1 : (OL.olMode === "battle" ? 2 : 0);
       sound(520, 0.04);
     } else if (k === "escape") {
       OL.phase = "lobby";
@@ -4674,9 +5417,59 @@ addEventListener("keydown", e => {
       e.preventDefault();
       if (OL.modeSelectCursor === 0) { OL.olMode = "survival"; olStartMatch(); }
       else if (OL.modeSelectCursor === 1) { OL.olMode = "scoreattack"; olStartMatch(); }
+      else if (OL.modeSelectCursor === 2) { olGoBattleSetup(); }
       else {
         OL.phase = "lobby";
         olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+        sound(440, 0.05);
+      }
+    }
+    return;
+  }
+  if (OL.phase === "battle_setup") {
+    if (!OL.isHost) return;
+    const n = OL.players.length;
+    const cur = OL.battleSetupCursor;
+    if (k === "arrowleft" || k === "a") {
+      e.preventDefault();
+      if (cur < n) OL.battleSetupCursor = (cur + n - 1) % n;
+      else if (cur >= 4 && cur <= 6) OL.battleSetupCursor = cur === 4 ? 6 : cur - 1;
+      else if (cur === 7 || cur === 8) OL.battleSetupCursor = cur === 7 ? 8 : 7;
+      sound(520, 0.04);
+    } else if (k === "arrowright" || k === "d") {
+      e.preventDefault();
+      if (cur < n) OL.battleSetupCursor = (cur + 1) % n;
+      else if (cur >= 4 && cur <= 6) OL.battleSetupCursor = cur === 6 ? 4 : cur + 1;
+      else if (cur === 7 || cur === 8) OL.battleSetupCursor = cur === 7 ? 8 : 7;
+      sound(520, 0.04);
+    } else if (k === "arrowdown" || k === "s") {
+      e.preventDefault();
+      if (cur < n) OL.battleSetupCursor = 4;
+      else if (cur >= 4 && cur <= 6) OL.battleSetupCursor = 7;
+      else OL.battleSetupCursor = 0;
+      sound(520, 0.04);
+    } else if (k === "arrowup" || k === "w") {
+      e.preventDefault();
+      if (cur < n) OL.battleSetupCursor = 7;
+      else if (cur >= 4 && cur <= 6) OL.battleSetupCursor = 0;
+      else OL.battleSetupCursor = 4;
+      sound(520, 0.04);
+    } else if (k === "escape") {
+      OL.phase = "mode_select";
+      OL.modeSelectCursor = 2;
+      olBroadcast({ t: "mode_select", mode: OL.olMode });
+      sound(440, 0.05);
+    } else if (e.key === " " || e.key === "Enter") {
+      e.preventDefault();
+      if (cur < n) olToggleBattleRole(cur);
+      else if (cur === 4) olSetBattlePreset(1);
+      else if (cur === 5) { if (OL.players.length >= 3) olSetBattlePreset(2); else sound(180, 0.12); }
+      else if (cur === 6) olCycleBattleTime();
+      else if (cur === 7) { if (olCanStartBattle()) olStartMatch(); else sound(180, 0.15); }
+      else if (cur === 8) {
+        OL.phase = "mode_select";
+        OL.modeSelectCursor = 2;
+        olBroadcast({ t: "mode_select", mode: OL.olMode });
         sound(440, 0.05);
       }
     }
@@ -4716,8 +5509,31 @@ addEventListener("keydown", e => {
     return;
   }
   if (OL.phase === "play") {
-    if (k === keyBinds.item) { e.preventDefault(); olSendToHost({ t: "useItem" }); }
-    else if (k === keyBinds.selfdestruct) { e.preventDefault(); olSendToHost({ t: "pressP" }); }
+    const meK = OL.players.find(p => p.id === OL.myId);
+    const isGuardK = OL.olMode === "battle" && meK && meK.role === "guard";
+    if (isGuardK) {
+      const n = BATTLE_TRAP_DEFS.length;
+      if (k === "arrowleft" || k === "arrowup") {
+        e.preventDefault();
+        OL.trapCursor = (OL.trapCursor + n - 1) % n;
+        sound(520, 0.04);
+      } else if (k === "arrowright" || k === "arrowdown") {
+        e.preventDefault();
+        OL.trapCursor = (OL.trapCursor + 1) % n;
+        sound(520, 0.04);
+      } else if (e.key === " " || e.code === "Space") {
+        e.preventDefault();
+        if (!e.repeat) olSendToHost({ t: "placeTrap", idx: OL.trapCursor });
+      } else if (k >= "1" && k <= "5") {
+        e.preventDefault();
+        OL.trapCursor = parseInt(k, 10) - 1;
+        olSendToHost({ t: "placeTrap", idx: OL.trapCursor });
+      }
+    } else if (!isGuardK && k === keyBinds.item) {
+      e.preventDefault(); olSendToHost({ t: "useItem" });
+    } else if (!isGuardK && k === keyBinds.selfdestruct) {
+      e.preventDefault(); olSendToHost({ t: "pressP" });
+    }
   }
 });
 
@@ -4732,18 +5548,67 @@ cv.addEventListener("pointerdown", e => {
     if (mx >= W / 2 - 90 && mx <= W / 2 + 90 && my >= H / 2 + 24 && my <= H / 2 + 68) { olDisconnect(); goTitle(); }
     return;
   }
+  if (OL.phase === "play" && OL.olMode === "battle") {
+    const meP = OL.players.find(p => p.id === OL.myId);
+    if (meP && meP.role === "guard" && my >= 6 && my <= 50) {
+      for (let i = 0; i < BATTLE_TRAP_DEFS.length; i++) {
+        const bx = 345 + i * 129;
+        if (mx >= bx && mx <= bx + 124) {
+          OL.trapCursor = i;
+          olSendToHost({ t: "placeTrap", idx: i });
+          return;
+        }
+      }
+    }
+    return;
+  }
   if (OL.phase === "mode_select") {
     if (!OL.isHost) return;
-    if (mx >= W / 2 - 330 && mx <= W / 2 - 30 && my >= 140 && my <= 290) {
+    if (mx >= 90 && mx <= 410 && my >= 140 && my <= 290) {
       OL.modeSelectCursor = 0; OL.olMode = "survival"; olStartMatch(); return;
     }
-    if (mx >= W / 2 + 30 && mx <= W / 2 + 330 && my >= 140 && my <= 290) {
+    if (mx >= 440 && mx <= 760 && my >= 140 && my <= 290) {
       OL.modeSelectCursor = 1; OL.olMode = "scoreattack"; olStartMatch(); return;
     }
+    if (mx >= 790 && mx <= 1110 && my >= 140 && my <= 290) {
+      OL.modeSelectCursor = 2; olGoBattleSetup(); return;
+    }
     if (mx >= W / 2 - 110 && mx <= W / 2 + 110 && my >= 322 && my <= 362) {
-      OL.modeSelectCursor = 2;
+      OL.modeSelectCursor = 3;
       OL.phase = "lobby";
       olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
+      sound(440, 0.05);
+      return;
+    }
+    return;
+  }
+  if (OL.phase === "battle_setup") {
+    if (!OL.isHost) return;
+    const n = OL.players.length;
+    const boxW = 240, gap = 20, boxH = 148;
+    const startX = W / 2 - (n * boxW + Math.max(0, n - 1) * gap) / 2;
+    for (let i = 0; i < n; i++) {
+      const bx = startX + i * (boxW + gap), by = 112;
+      if (mx >= bx && mx <= bx + boxW && my >= by && my <= by + boxH) {
+        OL.battleSetupCursor = i; olToggleBattleRole(i); return;
+      }
+    }
+    if (mx >= W / 2 - 335 && mx <= W / 2 - 125 && my >= 274 && my <= 310) {
+      OL.battleSetupCursor = 4; olSetBattlePreset(1); return;
+    }
+    if (mx >= W / 2 - 105 && mx <= W / 2 + 105 && my >= 274 && my <= 310) {
+      OL.battleSetupCursor = 5; if (OL.players.length >= 3) olSetBattlePreset(2); else sound(180, 0.12); return;
+    }
+    if (mx >= W / 2 + 125 && mx <= W / 2 + 335 && my >= 274 && my <= 310) {
+      OL.battleSetupCursor = 6; olCycleBattleTime(); return;
+    }
+    if (mx >= W / 2 - 225 && mx <= W / 2 - 10 && my >= 320 && my <= 362) {
+      OL.battleSetupCursor = 7; if (olCanStartBattle()) olStartMatch(); else sound(180, 0.15); return;
+    }
+    if (mx >= W / 2 + 10 && mx <= W / 2 + 225 && my >= 320 && my <= 362) {
+      OL.battleSetupCursor = 8;
+      OL.phase = "mode_select"; OL.modeSelectCursor = 2;
+      olBroadcast({ t: "mode_select", mode: OL.olMode });
       sound(440, 0.05);
       return;
     }
