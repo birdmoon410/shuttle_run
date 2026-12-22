@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.6</title>
+<title>板門店 シャトルラン v3.7</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2620,7 +2620,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.6", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.7", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3064,6 +3064,40 @@ function olDisconnect() {
   OL.cutin = null;
   OL.quitConfirmOpen = false;
 }
+// v3.7: 通信は生JSON。状態は再送なしの専用路で送る
+const glowCache = {};
+function glowSprite(key, stops, linear) {
+  if (glowCache[key]) return glowCache[key];
+  const c = document.createElement("canvas"); c.width = 256; c.height = linear ? 1 : 256;
+  const x = c.getContext("2d");
+  const gr = linear ? x.createLinearGradient(0, 0, 256, 0) : x.createRadialGradient(128, 128, 4, 128, 128, 128);
+  stops.forEach(([p, col]) => gr.addColorStop(p, col));
+  x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
+  return (glowCache[key] = c);
+}
+function drawGlow(img, x, y, w, h, a) {
+  g.save(); g.globalAlpha *= Math.max(0, Math.min(1, a)); g.drawImage(img, x, y, w, h); g.restore();
+}
+function olNum(k, v) {
+  if (typeof v !== "number") return v;
+  if (v === Infinity) return 1e9;
+  if (v === -Infinity) return -1e9;
+  return Number.isInteger(v) ? v : Math.round(v * 100) / 100;
+}
+function olTune(conn, onMsg) {
+  const rawSend = conn.send.bind(conn);
+  conn.send = m => rawSend(JSON.stringify(m, olNum));
+  const recv = d => { let m; try { m = JSON.parse(d); } catch (e) { return; } onMsg(m); };
+  conn.on("data", recv);
+  const openFast = () => {
+    try {
+      const dc = conn.peerConnection.createDataChannel("fast", { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
+      dc.onmessage = e => recv(e.data);
+      conn.fast = dc;
+    } catch (e) {}
+  };
+  if (conn.open) openFast(); else conn.on("open", openFast);
+}
 function olBroadcast(msg) {
   if (!OL.isHost) return;
   OL.conns.forEach(c => {
@@ -3124,7 +3158,7 @@ function olCreateRoom() {
     conn.on("open", () => {
       OL.conns.set(conn.peer, conn);
     });
-    conn.on("data", data => olHandleHostMsg(conn.peer, data));
+    olTune(conn, data => olHandleHostMsg(conn.peer, data));
     conn.on("close", () => {
       OL.conns.delete(conn.peer);
       OL.players = OL.players.filter(p => p.id !== conn.peer);
@@ -3155,7 +3189,7 @@ function olJoinRoom() {
   OL.peer = peer;
   peer.on("open", id => {
     OL.myId = id;
-    const conn = peer.connect(olPeerIdFromCode(code), { reliable: false });
+    const conn = peer.connect(olPeerIdFromCode(code), { reliable: false, serialization: "raw" });
     OL.hostConn = conn;
     conn.on("open", () => {
       OL.active = true;
@@ -3165,7 +3199,8 @@ function olJoinRoom() {
       stopBgm();
       conn.send({ t: "join", name, skin: olEffectiveSkin(), title: getEquippedTitle(), pc: getPlate().color, pf: getPlate().fav });
     });
-    conn.on("data", data => olHandleGuestMsg(data));
+    olTune(conn, data => olHandleGuestMsg(data));
+    OL.lastSn = 0;
     conn.on("close", () => {
       if (OL.active && !OL.disbanded) {
         // ホストがタブを閉じた等で接続が切れた場合も解散扱い
@@ -3487,11 +3522,9 @@ function olHandleGuestMsg(msg) {
     OL.soldiers = olAdopt(OL.soldiers, msg.soldiers || []);
     OL.shooters = msg.shooters || [];
     OL.bullets = msg.bullets || [];
-    OL.mines = msg.mines || [];
     OL.patrols = olAdopt(OL.patrols, msg.patrols || []);
     OL.dogs = olAdopt(OL.dogs, msg.dogs || []);
     OL.lights = olAdopt(OL.lights, msg.lights || []);
-    OL.items = msg.items || [];
     OL.cutin = msg.cutin || null;
     if (msg.phase === "result" && prevPhase !== "result") {
       // 結果発表に入った: 演出タイマー・カーソルを初期化し、BGMを止めてファンファーレを鳴らす
@@ -3499,6 +3532,8 @@ function olHandleGuestMsg(msg) {
       stopBgm(); playFanfare();
     }
     olCheckVsAchievements();
+  } else if (msg.t === "static") {
+    if (msg.sn > (OL.lastSn || 0)) { OL.lastSn = msg.sn; OL.mines = msg.mines || []; OL.items = msg.items || []; }
   } else if (msg.t === "pong") {
     const r = (performance.now() - msg.ts) / 1000;
     if (r > 0 && r < 3) OL.rtt = OL.rtt ? OL.rtt * 0.7 + r * 0.3 : r;
@@ -4496,14 +4531,26 @@ function olUpdate(dt) {
       globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
       p: OL.players.map(olPackPlayer),
       soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
-      mines: OL.mines, patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights, items: OL.items,
+      patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights,
       cutin: OL.cutin
     };
     if (!gamePh || OL.stateN % 25 === 0) pkt.roster = OL.players.map(olPublicLobbyPlayer);
+    const stat = JSON.stringify([OL.mines, OL.items], olNum);
+    if (stat !== OL.lastStat || OL.stateN % 25 === 0) {
+      OL.lastStat = stat;
+      OL.sn = Math.max((OL.sn || 0) + 1, Date.now());
+      olBroadcast({ t: "static", sn: OL.sn, mines: OL.mines, items: OL.items });
+    }
+    const body = JSON.stringify(pkt, olNum);
     OL.conns.forEach(c => {
       if (!c || !c.open) return;
       const dc = c.dataChannel;
       if (dc && dc.bufferedAmount > 24 * 1024) return; // 回線が詰まっている相手には送らず、最新の状態だけ届ける
+      const f = c.fast;
+      if (f && f.readyState === "open" && body.length < 15000) {
+        if (f.bufferedAmount > 24 * 1024) return;
+        try { f.send(body); return; } catch (e) {}
+      }
       try { c.send(pkt); } catch (e) {}
     });
   }
@@ -5028,9 +5075,7 @@ function olDraw() {
       g.restore();
     } else if (L.state === "boom") {
       const bt = 0.55 - Math.max(0, L.t), a = Math.max(0, L.t / 0.55), r = L.r * (0.65 + (bt / 0.55) * 0.65);
-      const gr = g.createRadialGradient(L.tx, L.ty, 8, L.tx, L.ty, r);
-      gr.addColorStop(0, "rgba(255,255,220," + a + ")"); gr.addColorStop(0.45, "rgba(255,130,20," + (a * 0.9) + ")"); gr.addColorStop(1, "rgba(200,30,0,0)");
-      g.fillStyle = gr; g.beginPath(); g.arc(L.tx, L.ty, r, 0, 7); g.fill();
+      drawGlow(glowSprite("boom", [[0, "rgba(255,255,220,1)"], [0.45, "rgba(255,130,20,0.9)"], [1, "rgba(200,30,0,0)"]]), L.tx - r, L.ty - r, r * 2, r * 2, a);
       g.strokeStyle = "rgba(255,255,255," + (a * 0.8) + ")"; g.lineWidth = 4; g.beginPath(); g.arc(L.tx, L.ty, r * 1.1, 0, 7); g.stroke();
     }
   }
@@ -5057,11 +5102,7 @@ function olDraw() {
         if (p.deathType === "mine" || p.deathType === "shot") {
           if (t < 0.7) {
             const r = 24 + t * 150, a = Math.max(0, 1 - t / 0.7);
-            const gr = g.createRadialGradient(0, -20, 4, 0, -20, r);
-            gr.addColorStop(0, "rgba(255,255,220," + a + ")");
-            gr.addColorStop(0.4, "rgba(255,170,30," + (a * 0.9) + ")");
-            gr.addColorStop(1, "rgba(200,40,0,0)");
-            g.fillStyle = gr; g.beginPath(); g.arc(0, -20, r, 0, 7); g.fill();
+            drawGlow(glowSprite("death", [[0, "rgba(255,255,220,1)"], [0.4, "rgba(255,170,30,0.9)"], [1, "rgba(200,40,0,0)"]]), -r, -20 - r, r * 2, r * 2, a);
             g.strokeStyle = "rgba(255,255,255," + (a * 0.8) + ")"; g.lineWidth = 4;
             g.beginPath(); g.arc(0, -10, t * 520, 0, 7); g.stroke();
           }
@@ -5115,14 +5156,7 @@ function olDraw() {
       const beamAlpha = lt < 0.25 ? (lt / 0.25) * 0.8 : Math.max(0, (0.85 - lt) / 0.6) * 0.8;
       const beamW = 70 + Math.sin(OL.elapsed * 14) * 12;
       g.save();
-      const gr = g.createLinearGradient(p.x - beamW / 2, 0, p.x + beamW / 2, 0);
-      gr.addColorStop(0, "rgba(255,255,220,0)");
-      gr.addColorStop(0.25, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
-      gr.addColorStop(0.5, "rgba(255,255,255," + beamAlpha + ")");
-      gr.addColorStop(0.75, "rgba(255,250,190," + (beamAlpha * 0.6) + ")");
-      gr.addColorStop(1, "rgba(255,255,220,0)");
-      g.fillStyle = gr;
-      g.fillRect(p.x - beamW / 2, 0, beamW, p.y + 30);
+      drawGlow(glowSprite("beam", [[0, "rgba(255,255,220,0)"], [0.25, "rgba(255,250,190,0.6)"], [0.5, "rgba(255,255,255,1)"], [0.75, "rgba(255,250,190,0.6)"], [1, "rgba(255,255,220,0)"]], true), p.x - beamW / 2, 0, beamW, p.y + 30, beamAlpha);
       g.fillStyle = "rgba(255,255,220," + (beamAlpha * 0.85) + ")";
       g.beginPath();
       g.ellipse(p.x, p.y + 18, beamW * 0.45, 14, 0, 0, 7);
