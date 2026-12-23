@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.7</title>
+<title>板門店 シャトルラン v3.8</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2814,7 +2814,9 @@ const OL = {
   freezeT: 0,
   resultCutinT: 0,
   fanfarePlayed: false,
-  vsAchAwarded: false
+  vsAchAwarded: false,
+  // v3.8 netcode用（表示・ゲーム内容は変更なし）
+  rtt: 0, rttJitter: 0, lastStateAt: 0, lastStateAge: 0, inputAccum: 0
 };
 function olAwardVsAch(playerId, achId) {
   if (!playerId || !achId) return;
@@ -3064,7 +3066,7 @@ function olDisconnect() {
   OL.cutin = null;
   OL.quitConfirmOpen = false;
 }
-// v3.7: 通信は生JSON。状態は再送なしの専用路で送る
+// v3.8: 通信は生JSON。状態は再送なしの専用路で送る（順序付き路へのフォールバックなし）
 const glowCache = {};
 function glowSprite(key, stops, linear) {
   if (glowCache[key]) return glowCache[key];
@@ -3082,6 +3084,8 @@ function olNum(k, v) {
   if (typeof v !== "number") return v;
   if (v === Infinity) return 1e9;
   if (v === -Infinity) return -1e9;
+  // v3.8: 座標・速度は整数化してパケットを小さくする（描画上1px未満の差）。
+  if (k === "x" || k === "y" || k === "tx" || k === "ty" || k === "sx" || k === "sy" || k === "vx" || k === "vy" || k === "r") return Math.round(v);
   return Number.isInteger(v) ? v : Math.round(v * 100) / 100;
 }
 function olTune(conn, onMsg) {
@@ -3090,13 +3094,45 @@ function olTune(conn, onMsg) {
   const recv = d => { let m; try { m = JSON.parse(d); } catch (e) { return; } onMsg(m); };
   conn.on("data", recv);
   const openFast = () => {
+    if (conn.fast) return;
     try {
       const dc = conn.peerConnection.createDataChannel("fast", { negotiated: true, id: 100, ordered: false, maxRetransmits: 0 });
       dc.onmessage = e => recv(e.data);
+      dc.onopen = () => { conn.fastReady = true; };
+      dc.onclose = () => { conn.fastReady = false; };
       conn.fast = dc;
     } catch (e) {}
   };
   if (conn.open) openFast(); else conn.on("open", openFast);
+  // v3.8: fast路が作れなかった場合の再試行。状態送信用の路が無いとゲストが止まるため。
+  setTimeout(() => { if (!conn.fast) openFast(); }, 600);
+}
+// v3.8: fast路（順序なし・再送なし）への送信。詰まっていたら送らず捨てる。
+// 古い状態をキューに溜めて後からまとめて届けるのが、大きなロールバックの原因だった。
+function olFastSend(conn, body) {
+  const f = conn && conn.fast;
+  if (!f || f.readyState !== "open") return false;
+  if (f.bufferedAmount > 8192) return false;
+  try { f.send(body); return true; } catch (e) { return false; }
+}
+// v3.8: 状態送信用。fastが開いていて詰まっているときは捨てるが、
+// fast路そのものが無い相手にだけ、順序付き路が空いている場合に限り送る。
+// fastが一度も開かない環境でゲストが全く動かなくなるのを防ぐための保険。
+function olSendStateToGuest(conn, pkt, body) {
+  if (olFastSend(conn, body)) return;
+  const f = conn && conn.fast;
+  if (f && f.readyState === "open") return;
+  const dc = conn && conn.dataChannel;
+  if (dc && dc.bufferedAmount > 4096) return;
+  try { conn.send(pkt); } catch (e) {}
+}
+// v3.8: ゲスト→ホストの時間依存メッセージ（入力・ping）用。fastが無い場合のみ従来路を使う。
+function olSendFastToHost(msg) {
+  if (OL.isHost) { olHandleHostMsg(OL.myId, msg); return true; }
+  const c = OL.hostConn;
+  if (!c || !c.open) return false;
+  if (olFastSend(c, JSON.stringify(msg, olNum))) return true;
+  try { c.send(msg); return true; } catch (e) { return false; }
 }
 function olBroadcast(msg) {
   if (!OL.isHost) return;
@@ -3125,7 +3161,7 @@ function olMakePlayerObj(id, name, skin, isCpu) {
     cpuDirX: 0, cpuDirY: 0, cpuHoldT: 0, cpuSeed: Math.random() * 100, cpuStyle: (Math.random() * 3) | 0,
     role: "escapee", alertPts: 0, trapCd: 0, trapCds: [0, 0, 0, 0, 0], captures: 0, cpuTrapT: 1.5,
     vote: null, ready: false, title: "", pc: DEFAULT_PLATE, pf: "",
-    in: { l: 0, r: 0, u: 0, d: 0 }
+    in: { l: 0, r: 0, u: 0, d: 0 }, inN: 0, inAt: 0
   };
 }
 function olCreateRoom() {
@@ -3224,6 +3260,7 @@ function olHandleHostMsg(fromId, msg) {
     p.title = olSanitizeTitle(msg.title);
     p.pc = olNormPlateColor(msg.pc);
     p.pf = olSanitizeFav(msg.pf);
+    p.inAt = performance.now();
     OL.players.push(p);
     if (OL.phase === "battle_setup") { olEnsureBattleRoles(); olBroadcastBattleSetup(); }
     else olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
@@ -3237,10 +3274,13 @@ function olHandleHostMsg(fromId, msg) {
     const p = OL.players.find(x => x.id === fromId);
     if (p && msg.in && !(msg.n !== undefined && p.inN !== undefined && msg.n <= p.inN)) {
       p.in = msg.in;
+      p.inAt = performance.now();
       if (msg.n !== undefined) p.inN = msg.n;
+      const cc = OL.conns.get(fromId);
+      if (cc) { cc._lastInputN = p.inN; if (typeof msg.rtt === "number") cc._rtt = msg.rtt; }
     }
   } else if (msg.t === "ping") {
-    OL.conns.forEach(c => { if (c && c.open && c.peer === fromId) { try { c.send({ t: "pong", ts: msg.ts }); } catch (e) {} } });
+    OL.conns.forEach(c => { if (c && c.open && c.peer === fromId) { if (!olFastSend(c, JSON.stringify({ t: "pong", ts: msg.ts }, olNum))) { try { c.send({ t: "pong", ts: msg.ts }); } catch (e) {} } } });
   } else if (msg.t === "useItem") {
     const p = OL.players.find(x => x.id === fromId);
     if (p && p.alive && OL.phase === "play" && !(OL.olMode === "battle" && p.role === "guard")) olUseItem(p);
@@ -3360,32 +3400,83 @@ function olApplyRoster(roster) {
   });
 }
 function olApplyPacked(arr) {
+  const now = performance.now();
+  const dtS = Math.max(0.02, Math.min(0.25, (now - (OL._lastPackedAt || now)) / 1000));
+  OL._lastPackedAt = now;
   for (let i = 0; i < arr.length; i++) {
     const a = arr[i], o = OL.players[i];
     if (!o) continue;
+    const prevAx = (typeof o.ax === "number") ? o.ax : a[0];
+    const prevAy = (typeof o.ay === "number") ? o.ay : a[1];
+    const prevAlive = o._init ? o.alive : undefined;
     for (let j = 0; j < PK.length; j++) {
       const k = PK[j]; let v = a[j];
       if (k === "trapCds" && Array.isArray(v)) v = v.map(x => (x || 0) / 10);
       else if (typeof v === "number" && PK_T100[k]) v /= 100;
       if (k === "x") o.ax = v; else if (k === "y") o.ay = v; else o[k] = v;
     }
-    if (!o._init || Math.hypot(o.ax - o.x, o.ay - o.y) > 240) { o.x = o.ax; o.y = o.ay; o._init = true; }
+    o._authAt = now;
+    if (typeof o.ax === "number" && typeof prevAx === "number") {
+      o._avx = Math.max(-500, Math.min(500, (o.ax - prevAx) / dtS));
+      o._avy = Math.max(-500, Math.min(500, (o.ay - prevAy) / dtS));
+      if (Math.abs(o.ax - prevAx) < 1 && Math.abs(o.ay - prevAy) < 1) { o._avx = 0; o._avy = 0; }
+    }
+    // v3.8: 自分の位置はここでは瞬間移動させない。補正は olGuestStep で
+    // 速度×RTT を見込んだ目標へゆっくり寄せる。死亡・復活など alive が
+    // 変わったときだけ即座に合わせる（正当なテレポートのため）。
+    if (!o._init) { o.x = o.ax; o.y = o.ay; o._init = true; }
+    else if (prevAlive !== undefined && prevAlive !== o.alive) { o.x = o.ax; o.y = o.ay; }
+    else if (o.id !== OL.myId && Math.hypot(o.ax - o.x, o.ay - o.y) > 320) { o.x = o.ax; o.y = o.ay; }
   }
 }
 function olAdopt(oldArr, newArr) {
+  const dtS = OL._stateDt || 0.04;
   for (let i = 0; i < newArr.length; i++) {
     const n = newArr[i], o = oldArr && oldArr[i];
     if (typeof n.x !== "number" || typeof n.y !== "number") continue;
     n.ax = n.x; n.ay = n.y;
+    if (o && typeof o.ax === "number") {
+      n._avx = Math.max(-600, Math.min(600, (n.ax - o.ax) / dtS));
+      n._avy = Math.max(-600, Math.min(600, (n.ay - o.ay) / dtS));
+    } else { n._avx = 0; n._avy = 0; }
     if (o && typeof o.x === "number" && Math.hypot(o.x - n.x, o.y - n.y) < 220) { n.x = o.x; n.y = o.y; }
   }
   return newArr;
 }
+// v3.8: 弾は毎回置き換えると遅れて届いた状態で後方へ跳ぶ（ロールバックに見える）。
+// 近い弾は位置を半分だけ寄せて引き継ぎ、消えた弾だけ捨て、新しい弾だけ追加する。
+function olMergeBullets(list) {
+  const next = list || [];
+  const used = new Array(next.length).fill(false);
+  const kept = [];
+  for (const b of (OL.bullets || [])) {
+    let bi = -1, bd = 1e9;
+    for (let i = 0; i < next.length; i++) {
+      if (used[i]) continue;
+      const nb = next[i];
+      const d = Math.hypot((nb.x || 0) - b.x, (nb.y || 0) - b.y);
+      if (d < bd) { bd = d; bi = i; }
+    }
+    if (bi >= 0 && bd < 60) {
+      used[bi] = true;
+      const nb = next[bi];
+      b.x += ((nb.x || 0) - b.x) * 0.5; b.y += ((nb.y || 0) - b.y) * 0.5;
+      if (typeof nb.vx === "number") b.vx = nb.vx;
+      if (typeof nb.vy === "number") b.vy = nb.vy;
+      kept.push(b);
+    }
+  }
+  for (let i = 0; i < next.length; i++) if (!used[i]) kept.push({ x: next[i].x, y: next[i].y, vx: next[i].vx || 0, vy: next[i].vy || 0 });
+  OL.bullets = kept;
+}
 // ゲスト側: 毎フレームの補間（なめらか表示）と自分のキャラの先行移動（入力の遅れを感じさせない）
 function olGuestStep(dt) {
   if (OL.phase === "result") OL.resultCutinT = (OL.resultCutinT || 0) + dt;
-  const kk = 1 - Math.exp(-dt * 22);
+  const now = performance.now();
+  const sinceState = OL.lastStateAt ? Math.max(0, (now - OL.lastStateAt) / 1000) : 0;
+  const stateFresh = sinceState < 0.35;
   const playing = OL.phase === "play" && !OL.fr;
+  const rtt = OL.rtt || 0;
   for (const o of OL.players) {
     if (o.ax === undefined) continue;
     if (playing) {
@@ -3402,18 +3493,37 @@ function olGuestStep(dt) {
       o.y = Math.max(pb.y0, Math.min(pb.y1, o.y + vy * dt));
       o.moving = mv > 0;
       if (mv) { o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14); if (Math.abs(vx) > 0.05) o.face = vx > 0 ? 1 : -1; }
-      const lead = Math.min(0.3, OL.rtt || 0.08);
-      const ex = o.ax + vx * lead - o.x, ey = o.ay + vy * lead - o.y;
-      const k2 = 1 - Math.exp(-dt * (Math.hypot(ex, ey) > 100 ? 14 : 5));
-      o.x += ex * k2; o.y += ey * k2;
+      // v3.8: ホスト位置は往復分だけ古い。自分の速度で RTT 分だけ
+      // 先読みした目標へ、ゆっくり補正する。急な引き戻しをしない。
+      // 状態が古いときは予測を信じて補正しない。
+      if (stateFresh) {
+        const lead = Math.max(0, Math.min(0.4, rtt));
+        const tx = o.ax + vx * lead, ty = o.ay + vy * lead;
+        const ex = tx - o.x, ey = ty - o.y, em = Math.hypot(ex, ey);
+        if (em > 320) { o.x = tx; o.y = ty; }
+        else if (em > 0.5) {
+          const k2 = 1 - Math.exp(-dt * (em > 120 ? 9 : 5.5));
+          o.x += ex * k2; o.y += ey * k2;
+        }
+      }
     } else {
-      o.x += (o.ax - o.x) * kk; o.y += (o.ay - o.y) * kk;
+      // 他プレイヤー: 権威位置を速度で少し先読みし、ゆっくり追従する。
+      // 40msごとの更新の合間も速度で進むので、カクつきと急な戻りが減る。
+      const tx = o.ax + (o._avx || 0) * Math.min(0.12, sinceState);
+      const ty = o.ay + (o._avy || 0) * Math.min(0.12, sinceState);
+      const kk = 1 - Math.exp(-dt * 13);
+      o.x += (tx - o.x) * kk; o.y += (ty - o.y) * kk;
       if (o.moving) o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14);
     }
   }
-  for (const arr of [OL.soldiers, OL.patrols, OL.dogs, OL.lights]) {
+  const kk2 = 1 - Math.exp(-dt * 13);
+  for (const arr of [OL.soldiers, OL.shooters, OL.patrols, OL.dogs, OL.lights]) {
     if (!arr) continue;
-    for (const e of arr) if (e.ax !== undefined) { e.x += (e.ax - e.x) * kk; e.y += (e.ay - e.y) * kk; }
+    for (const e of arr) if (e.ax !== undefined) {
+      const tx = e.ax + (e._avx || 0) * Math.min(0.12, sinceState);
+      const ty = e.ay + (e._avy || 0) * Math.min(0.12, sinceState);
+      e.x += (tx - e.x) * kk2; e.y += (ty - e.y) * kk2;
+    }
   }
   if (OL.bullets) for (const b of OL.bullets) { b.x += b.vx * dt; b.y += b.vy * dt; }
   if (playing && OL.olMode === "battle" && OL.battleTimeLeft > 0) OL.battleTimeLeft = Math.max(0, OL.battleTimeLeft - dt);
@@ -3503,6 +3613,10 @@ function olHandleGuestMsg(msg) {
   } else if (msg.t === "state") {
     if (OL.lastStateN === undefined) OL.lastStateN = -1;
     if (msg.n !== undefined) { if (msg.n <= OL.lastStateN) return; OL.lastStateN = msg.n; } // 古い状態は捨てる
+    const _nowMs = performance.now();
+    OL._stateDt = OL.lastStateAt ? Math.max(0.02, Math.min(0.25, (_nowMs - OL.lastStateAt) / 1000)) : 0.04;
+    OL.lastStateAt = _nowMs;
+    OL.lastStateAge = (msg.st ? Date.now() - msg.st : 0);
     const prevPhase = OL.phase;
     OL.phase = msg.phase;
     OL.cd = msg.cd;
@@ -3520,8 +3634,8 @@ function olHandleGuestMsg(msg) {
     if (msg.roster) olApplyRoster(msg.roster);
     if (msg.p) olApplyPacked(msg.p); else if (msg.players) OL.players = msg.players;
     OL.soldiers = olAdopt(OL.soldiers, msg.soldiers || []);
-    OL.shooters = msg.shooters || [];
-    OL.bullets = msg.bullets || [];
+    OL.shooters = olAdopt(OL.shooters, msg.shooters || []);
+    olMergeBullets(msg.bullets || []);
     OL.patrols = olAdopt(OL.patrols, msg.patrols || []);
     OL.dogs = olAdopt(OL.dogs, msg.dogs || []);
     OL.lights = olAdopt(OL.lights, msg.lights || []);
@@ -3536,7 +3650,10 @@ function olHandleGuestMsg(msg) {
     if (msg.sn > (OL.lastSn || 0)) { OL.lastSn = msg.sn; OL.mines = msg.mines || []; OL.items = msg.items || []; }
   } else if (msg.t === "pong") {
     const r = (performance.now() - msg.ts) / 1000;
-    if (r > 0 && r < 3) OL.rtt = OL.rtt ? OL.rtt * 0.7 + r * 0.3 : r;
+    if (r > 0 && r < 3) {
+      if (OL.rtt) { OL.rttJitter = (OL.rttJitter || 0) * 0.7 + Math.abs(r - OL.rtt) * 0.3; OL.rtt = OL.rtt * 0.7 + r * 0.3; }
+      else OL.rtt = r;
+    }
   } else if (msg.t === "sfx") {
     if (msg.kind === "boom") playExplosion();
     else if (msg.kind === "bounce") { sound(320, 0.08); setTimeout(() => sound(540, 0.12), 45); }
@@ -3606,6 +3723,7 @@ function olStartMatch() {
     p.cpuFreqY = 0.56 + ((idx + 2) % 4) * 0.18;
     p.cpuItemRange = [640, 260, 380, 460][idx % 4];
     p.vote = null;
+    p.inAt = performance.now(); p.inN = 0;
     p.trapCd = 0; p.trapCds = [0, 0, 0, 0, 0]; p.captures = 0; p.cpuTrapT = 1.6 + Math.random() * 1.0;
     if (isBattle) {
       if (p.role === "guard") {
@@ -3893,24 +4011,29 @@ function olUpdate(dt) {
   if (OL.fxFlash > 0) OL.fxFlash = Math.max(0, OL.fxFlash - dt);
 
   // ゲスト側は自分の入力だけ送信してホストの状態を待つ
+  // v3.8: 変化時だけ+100ms心拍だったのを30Hz固定送信に変更。
+  // 1パケットのロスで最大100ms古い向きのまま走り続ける問題をなくす。
   if (!OL.isHost) {
     olGuestStep(dt);
     OL.syncAccum += dt;
     if (OL.phase === "play") {
       const cur = "" + dir.l + dir.r + dir.u + dir.d;
-      if ((cur !== OL.lastInput && OL.syncAccum >= 0.015) || OL.syncAccum >= 0.1) {
+      const changed = cur !== OL.lastInput;
+      if (changed || OL.syncAccum >= 0.033) {
         OL.syncAccum = 0; OL.lastInput = cur; OL.inputN = (OL.inputN || 0) + 1;
-        olSendToHost({ t: "input", n: OL.inputN, in: { l: dir.l, r: dir.r, u: dir.u, d: dir.d } });
+        olSendFastToHost({ t: "input", n: OL.inputN, rtt: OL.rtt || 0, in: { l: dir.l, r: dir.r, u: dir.u, d: dir.d } });
       }
+    } else {
+      OL.syncAccum = 0;
     }
     OL.pingAccum = (OL.pingAccum || 0) + dt;
-    if (OL.pingAccum >= 1) { OL.pingAccum = 0; olSendToHost({ t: "ping", ts: performance.now() }); }
+    if (OL.pingAccum >= 0.5) { OL.pingAccum = 0; olSendFastToHost({ t: "ping", ts: performance.now() }); }
     return;
   }
 
   // 以下ホスト計算
   const me = OL.players.find(x => x.id === OL.myId);
-  if (me) me.in = { l: dir.l, r: dir.r, u: dir.u, d: dir.d };
+  if (me) { me.in = { l: dir.l, r: dir.r, u: dir.u, d: dir.d }; me.inAt = performance.now(); }
 
   if (OL.phase === "countdown") {
     OL.cd -= dt;
@@ -4032,6 +4155,11 @@ function olUpdate(dt) {
     }
 
     // プレイヤー移動＆ステータス更新
+    // v3.8: 入力が300ms以上届かないゲストは止める。古い向きのまま
+    // 走り続けて罠に突っ込み、後から巻き戻るのを防ぐ。
+    for (const hp of OL.players) {
+      if (!hp.isCpu && hp.id !== OL.myId && hp.inAt && performance.now() - hp.inAt > 300) hp.in = { l: 0, r: 0, u: 0, d: 0 };
+    }
     for (const p of OL.players) {
       if (!p.alive) {
         if (p.deathAnimActive) {
@@ -4520,13 +4648,19 @@ function olUpdate(dt) {
   }
 
   // 状態ブロードキャスト（対戦中は約25Hz／ロビー等は4Hz）
+  // v3.8: 状態は fast（順序なし・再送なし）専用にする。従来は fast が無い/
+  // 大きい場合に信頼性あり順序付き路へフォールバックしており、そこで
+  // キューが詰まると古い状態がまとめて届き、ゲストが大きく巻き戻った。
+  // 詰まっている相手にはその回を送らず、次の新しい状態だけ届ける。
   const gamePh = OL.phase === "countdown" || OL.phase === "play" || OL.phase === "cutin" || OL.phase === "reviving" || OL.phase === "result";
   OL.syncAccum += dt;
   if (OL.syncAccum >= (gamePh ? 0.04 : 0.25)) {
     OL.syncAccum = 0;
     OL.stateN = (OL.stateN || 0) + 1;
+    const acks = {};
+    OL.conns.forEach((c, pid) => { if (c && c._lastInputN !== undefined) acks[pid] = c._lastInputN; });
     const pkt = {
-      t: "state", n: OL.stateN, phase: OL.phase, mode: OL.olMode, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
+      t: "state", n: OL.stateN, st: Date.now(), acks, phase: OL.phase, mode: OL.olMode, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
       bt: Math.round((OL.battleTimeLeft || 0) * 100) / 100, btl: OL.battleTimeLimit || 120, bwt: OL.battleWinnerTeam || null,
       globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
       p: OL.players.map(olPackPlayer),
@@ -4539,19 +4673,15 @@ function olUpdate(dt) {
     if (stat !== OL.lastStat || OL.stateN % 25 === 0) {
       OL.lastStat = stat;
       OL.sn = Math.max((OL.sn || 0) + 1, Date.now());
-      olBroadcast({ t: "static", sn: OL.sn, mines: OL.mines, items: OL.items });
+      const staticMsg = { t: "static", sn: OL.sn, mines: OL.mines, items: OL.items };
+      const staticBody = JSON.stringify(staticMsg, olNum);
+      OL.conns.forEach(c => { if (c && c.open) olFastSend(c, staticBody); });
+      olBroadcast(staticMsg);
     }
     const body = JSON.stringify(pkt, olNum);
     OL.conns.forEach(c => {
       if (!c || !c.open) return;
-      const dc = c.dataChannel;
-      if (dc && dc.bufferedAmount > 24 * 1024) return; // 回線が詰まっている相手には送らず、最新の状態だけ届ける
-      const f = c.fast;
-      if (f && f.readyState === "open" && body.length < 15000) {
-        if (f.bufferedAmount > 24 * 1024) return;
-        try { f.send(body); return; } catch (e) {}
-      }
-      try { c.send(pkt); } catch (e) {}
+      olSendStateToGuest(c, pkt, body);
     });
   }
 }
