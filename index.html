@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.01</title>
+<title>板門店 シャトルラン v4.02</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -1319,6 +1319,7 @@ function evOnClear(id, time) {
 }
 function evRankMode() { return evIs(10) ? "ev10" : gameMode; }
 function evCharOptions() {
+  if (ev && typeof ev.char === "string") return [ev.char]; // v4.02: キャラ固定イベントはそのキャラ1人だけ
   if (ev && Array.isArray(ev.char)) return ev.char.filter(x => x !== "s" || isSecretSkinUnlocked());
   return SKIN_LIST.filter(x => x !== "o" && (x !== "s" || isSecretSkinUnlocked()));
 }
@@ -1709,6 +1710,17 @@ function goTitle() {
   st.msg = "";
   st.anim = null;
 }
+// v4.02: イベントのクリア/死亡画面からイベント選択画面へ戻る (直前に遊んだステージにカーソルを合わせる)
+function goEventSelect() {
+  stopBgm();
+  closeRankModal();
+  st.mode = "title";
+  st.msg = "";
+  st.anim = null;
+  titleView = "event";
+  evCursor = ev ? ev.id : 1;
+  evScroll = evScrollFor(evCursor);
+}
 
 function randPos(x0, x1, y0, y1, ok) {
   let x, y;
@@ -1891,19 +1903,56 @@ function ev11KillCpu(c) {
   playExplosion();
   if ((st.evCpus || []).every(x => !x.alive)) win();
 }
+// v4.02: ⑩と⑤共通の増援サイクル (地雷×2→犬→上下兵×2→地雷×2→ミサイル→見張り兵、鉄砲兵+1)
+function evReinforce(step) {
+  const cyc = step % 6;
+  if (cyc === 0) { addMine(); addMine(); }
+  else if (cyc === 1) addDog();
+  else if (cyc === 2) { addPatrol(); addPatrol(); }
+  else if (cyc === 3) { addMine(); addMine(); }
+  else if (cyc === 4) addLight();
+  else st.soldiers.push(addChaser());
+  if (st.shooters.length < 8) addShooter();
+  st.msg = "敵増援！";
+}
 function ev11Update(dt) {
   if (!evIs(11)) return;
-  // v4.01 ev11: CPUはアリーナ内を自由にうろつく (ライン往復ではない)
-  for (const c of (st.evCpus || [])) {
+  // v4.02 ev11: CPUは脅威から逃げつつアリーナ内をうろつく (回避性能アップ)
+  const cpus = st.evCpus || [];
+  for (const c of cpus) {
     if (!c.alive) continue;
-    if (c.tx == null) {
+    // 最寄りの脅威 (見張り兵・犬・ミサイル・弾) を探す
+    let thX = 0, thY = 0, thD = 1e9;
+    const threat = (x, y) => { const dd = Math.hypot(x - c.x, y - c.y); if (dd < thD) { thD = dd; thX = x; thY = y; } };
+    for (const o of (st.soldiers || [])) threat(o.x, o.y);
+    for (const d of (st.dogs || [])) if (d.mode === "wind" || d.mode === "dash") threat(d.x, d.y);
+    for (const L of (st.lights || [])) if (L.state === "fly" || L.state === "boom") threat(L.tx, L.ty);
+    for (const b of (st.bullets || [])) threat(b.x, b.y);
+    if (thD < 230) {
+      // 脅威から逃げる方向へ即座に目標点を取り直す
+      const dx = c.x - thX, dy = c.y - thY, l = Math.hypot(dx, dy) || 1;
+      c.tx = Math.max(SURV_BOX.x0 + 30, Math.min(SURV_BOX.x1 - 30, c.x + dx / l * 220));
+      c.ty = Math.max(SURV_BOX.y0 + 30, Math.min(SURV_BOX.y1 - 30, c.y + dy / l * 220));
+    } else if (c.tx == null) {
       c.tx = SURV_BOX.x0 + 40 + Math.random() * (SURV_BOX.x1 - SURV_BOX.x0 - 80);
       c.ty = SURV_BOX.y0 + 30 + Math.random() * (SURV_BOX.y1 - SURV_BOX.y0 - 60);
     }
     const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy) || 1;
     const step = c.sp * dt;
+    let mx = dx / d * step, my = dy / d * step;
+    // CPU同士が固まらないよう少し離れる
+    let sx = 0, sy = 0;
+    for (const o of cpus) {
+      if (o === c || !o.alive) continue;
+      const ox = c.x - o.x, oy = c.y - o.y, od = Math.hypot(ox, oy);
+      if (od > 0 && od < 70) { sx += ox / od * (70 - od); sy += oy / od * (70 - od); }
+    }
+    if (sx || sy) { mx += sx * dt * 2; my += sy * dt * 2; }
+    const md = Math.hypot(mx, my);
+    if (md > 0) { const k = Math.min(1, step * 1.2 / md); c.x += mx * k; c.y += my * k; }
     if (d <= step) { c.x = c.tx; c.y = c.ty; c.tx = null; c.ty = null; }
-    else { c.x += dx / d * step; c.y += dy / d * step; }
+    c.x = Math.max(SURV_BOX.x0 + 16, Math.min(SURV_BOX.x1 - 16, c.x));
+    c.y = Math.max(SURV_BOX.y0 + 16, Math.min(SURV_BOX.y1 - 16, c.y));
     c.face = dx > 0 ? 1 : -1;
     c.walk += dt * 14; c.moving = true;
   }
@@ -1957,7 +2006,8 @@ function addMine() {
 }
 function addPatrol() {
   const [x, y] = randPos(260, W - 260, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 160 && st.patrols.every(p => Math.abs(x - p.x) > 150));
-  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * (evIs(6) ? 220 : 110) * (evIs(1) ? 1.5 : 1), grace: 1.5 });
+  // v4.02: ⑥上下兵のスピード3倍
+  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * (evIs(6) ? 330 : 110) * (evIs(1) ? 1.5 : 1), grace: 1.5 });
 }
 function addDog() {
   const [x, y] = randPos(250, W - 250, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 350);
@@ -1967,6 +2017,7 @@ function addLight() {
   st.lights.push({ state: "wait", t: 0.5 + Math.random() * 1.2, tx: 0, ty: 0, x: 0, y: 0, sx: 0, sy: 0, r: 95, grace: 1.5 });
 }
 function spawnLevel(L) {
+  if (evIs(5) && L > startLevel) return; // v4.02: ⑤の敵増加は回数ではなく15秒ごとなので、レベルアップ時の追加出現はしない
   if (evIs(10)) { if (L === 1) { addShooter(); addShooter(); } return; }
   if (evIs(4)) { if (L === 1) { addShooter(); addShooter(); } return; }
   if (L === 1) { addShooter(0); addShooter(1); if (evIs(6)) { addPatrol(); addPatrol(); } } else if (st.shooters.length < 6) addShooter(st.shooters.length);
@@ -2010,7 +2061,7 @@ function updateEnemies(dt, safe, inv, stunned) {
     } else if (d.mode === "wind") { if (d.t > 0.5) { d.mode = "dash"; d.t = 0; } }
     else if (d.mode === "dash") { d.x += d.ux * 420 * (evIs(1) ? 1.5 : 1) * dt; d.y += d.uy * 420 * (evIs(1) ? 1.5 : 1) * dt; if (d.t > 0.7) { d.mode = "rest"; d.t = 0; } }
     else if (d.t > 1.0) { d.mode = "idle"; d.t = 0; }
-    if (evIs(8) && d.mode === "wind") d.redGlow = true;
+    if ((evIs(8) || evIs(12)) && d.mode === "wind") d.redGlow = true; // v4.02: ⑫の犬も突撃前に赤く光る
     d.x = Math.max(120, Math.min(W - 120, d.x)); d.y = Math.max(F.y0, Math.min(F.y1, d.y));
     if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && Math.hypot(c.x - d.x, c.y - d.y) < 18) ev11KillCpu(c);
     if (!safe && !inv && Math.hypot(px - d.x, py - d.y) < 18) { endGame("軍用犬に噛まれた！", "caught", true); return true; }
@@ -2041,11 +2092,10 @@ function updateEnemies(dt, safe, inv, stunned) {
   st.detect = 0;
   return false;
 }
-function drawDog(d, flip) {
+function drawDog(d) { // v4.02: ⑨の上下反転は廃止
   const f = d.mode === "dash" ? (d.ux >= 0 ? 1 : -1) : (d.vx >= 0 ? 1 : -1), x = d.x, y = d.y + 18, hot = d.mode === "wind" || d.mode === "dash";
   const sw = Math.sin(performance.now() / (d.mode === "dash" ? 40 : 160)) * (d.mode === "rest" || d.mode === "wind" || st.stunT > 0 ? 0 : 4);
   g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 18, 4, 0, 0, 7); g.fill();
-  if (flip) { g.save(); g.translate(x, y); g.scale(1, -1); g.translate(-x, -y); }
   g.fillStyle = "#2f2218"; g.fillRect(x - 12 + sw, y - 9, 4, 9); g.fillRect(x - 5 - sw, y - 9, 4, 9); g.fillRect(x + 3 + sw, y - 9, 4, 9); g.fillRect(x + 9 - sw, y - 9, 4, 9);
   g.fillStyle = "#4a3626"; g.fillRect(x - 15, y - 21, 30, 13);
   g.fillRect(f > 0 ? x + 11 : x - 23, y - 29, 12, 11);
@@ -2054,7 +2104,6 @@ function drawDog(d, flip) {
   g.fillStyle = hot ? "#f22" : "#fff"; g.fillRect(f > 0 ? x + 19 : x - 21, y - 26, 3, 3);
   if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", x, y - 40); }
   else if (d.mode === "wind") { g.fillStyle = "#f33"; g.font = "bold 24px monospace"; g.textAlign = "center"; g.fillText("!", x, y - 42); }
-  if (flip) g.restore();
 }
 function start() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
@@ -2083,6 +2132,7 @@ function evSetupStart() {
   st.evId = ev ? ev.id : null;
   st.evCpus = [];
   st.ev10Timer = 0; st.ev10Step = 0;
+  st.ev5Timer = 0; st.ev5Step = 0; // v4.02: ⑤の15秒増援タイマー
   st.ev9Step = 0;
   if (!ev) return;
   if (evIs(9)) {
@@ -2110,11 +2160,12 @@ function evSetupStart() {
         name: "ライバル" + (i + 1), skin,
         x: SURV_BOX.x0 + 60 + (i % 5) * 170, y: SURV_BOX.y0 + 50 + Math.floor(i / 5) * 130,
         face: 1, walk: Math.random() * 6, moving: true, alive: true,
-        target: 1, sp: 180 + Math.random() * 90, laps: 0, seed: Math.random() * 100, tx: null, ty: null
+        target: 1, sp: 230 + Math.random() * 90, laps: 0, seed: Math.random() * 100, tx: null, ty: null // v4.02: CPUの速度アップ (230〜320)
       });
     }
     // v4.01 ev11: アリーナ開始時の敵 (地雷4・上下兵2・犬1)
     spawnLevel(2); spawnLevel(3);
+    st.shooters = st.shooters.slice(0, 1); // v4.02: ⑪開始時の鉄砲兵は1体に
   }
 }
 function ev9Prune() {
@@ -2286,16 +2337,15 @@ addEventListener("keydown", e => {
     }
     if (titleView === "event") {
       if (k === "escape") { titleView = "game"; sound(440, 0.05); return; }
-      if (k === "arrowleft" || k === "a") { e.preventDefault(); evCursor = (evCursor + EV_COUNT - 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
-      if (k === "arrowright" || k === "d") { e.preventDefault(); evCursor = (evCursor + 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
+      if (k === "arrowleft" || k === "a") { e.preventDefault(); if (e.repeat && evCursor === 0) return; evCursor = (evCursor + EV_COUNT - 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
+      if (k === "arrowright" || k === "d") { e.preventDefault(); if (e.repeat && evCursor === EV_COUNT - 1) return; evCursor = (evCursor + 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         const e2 = evItemAt(evCursor);
         if (!e2) { titleView = "game"; sound(440, 0.05); return; }
         if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
         ev = e2;
-        if (e2.char === null || Array.isArray(e2.char)) { evEnterChar(); }
-        else { selectedSkin = e2.char; start(); }
+        evEnterChar(); // v4.02: キャラ固定のイベントもキャラ選択画面を挟む
         return;
       }
       return;
@@ -2308,8 +2358,7 @@ addEventListener("keydown", e => {
       if (evCharCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + 1) % av.length]; sound(660, 0.05); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        if (evCharCursor === 1) start();
-        else if (evCharCursor === 2) { titleView = "event"; ev = null; sound(440, 0.05); }
+        start(); // v4.02: カーソル位置に関わらず選択中のキャラで即スタート (O+Spaceはstart()内で大江裕になる)
         return;
       }
       return;
@@ -2350,13 +2399,13 @@ addEventListener("keydown", e => {
     if (e.key === " " || e.key === "Enter") {
       e.preventDefault();
       if (endCursor === 0) start();
-      else if (endCursor === 1) goTitle();
+      else if (endCursor === 1) { if (ev) goEventSelect(); else goTitle(); }
       else if (endCursor === 2) openRankModal(gameMode);
       return;
     }
   }
   if (k === keyBinds.item) { e.preventDefault(); if (st.mode === "play") useItem(); return; }
-  if (k === "t" && (st.mode === "end" || st.mode === "clear")) { goTitle(); return; }
+  if (k === "t" && (st.mode === "end" || st.mode === "clear")) { if (ev) goEventSelect(); else goTitle(); return; }
   if (st.mode !== "play" && st.mode !== "ready") {
     if (e.key === "1") { setMode("normal"); return; }
     if (e.key === "2") { setMode("noitem"); return; }
@@ -2399,7 +2448,7 @@ cv.addEventListener("pointerdown", e => {
     for (const b of END_MENU_RECTS) {
       if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) {
         endCursor = b.idx;
-        if (b.idx === 0) start(); else if (b.idx === 1) goTitle(); else if (b.idx === 2) openRankModal(gameMode);
+        if (b.idx === 0) start(); else if (b.idx === 1) { if (ev) goEventSelect(); else goTitle(); } else if (b.idx === 2) openRankModal(gameMode);
         return;
       }
     }
@@ -2442,8 +2491,7 @@ cv.addEventListener("pointerdown", e => {
           if (!e2) { titleView = "game"; sound(440, 0.05); return; }
           if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
           ev = e2;
-          if (e2.char === null || Array.isArray(e2.char)) { evEnterChar(); }
-          else { selectedSkin = e2.char; start(); }
+          evEnterChar(); // v4.02: キャラ固定のイベントもキャラ選択画面を挟む
         } else { evCursor = idx; sound(520, 0.04); }
         return;
       }
@@ -2613,18 +2661,12 @@ function update(dt) {
     if (dx || dy) { st.walk += dt * (st.speedT > 0 ? 22 : 14); if (dx) st.face = evIs(9) ? (dx > 0 ? -1 : 1) : (dx > 0 ? 1 : -1); }
     if (evIs(10)) {
       st.ev10Timer = (st.ev10Timer || 0) + dt;
-      if (st.ev10Timer >= 20) {
-        st.ev10Timer -= 20;
-        const cyc = (st.ev10Step || 0) % 6; st.ev10Step = (st.ev10Step || 0) + 1;
-        if (cyc === 0) { addMine(); addMine(); }
-        else if (cyc === 1) addDog();
-        else if (cyc === 2) { addPatrol(); addPatrol(); }
-        else if (cyc === 3) { addMine(); addMine(); }
-        else if (cyc === 4) addLight();
-        else st.soldiers.push(addChaser());
-        if (st.shooters.length < 8) addShooter();
-        st.msg = "敵増援！";
-      }
+      if (st.ev10Timer >= 20) { st.ev10Timer -= 20; evReinforce(st.ev10Step || 0); st.ev10Step = (st.ev10Step || 0) + 1; }
+    }
+    if (evIs(5)) {
+      // v4.02: ⑤は回数ではなく15秒ごとに敵を増やす (増え方は⑩と同じ)
+      st.ev5Timer = (st.ev5Timer || 0) + dt;
+      if (st.ev5Timer >= 15) { st.ev5Timer -= 15; evReinforce(st.ev5Step || 0); st.ev5Step = (st.ev5Step || 0) + 1; }
     }
     ev11Update(dt);
     const inArena = evIs(10) || evIs(11);
@@ -2687,6 +2729,20 @@ function drawChar(x, y, o) {
     g.fillStyle = "#141414"; g.fillRect(x - 8, y - 22, 16, 6); g.fillStyle = "#2b2b2b"; g.fillRect(x - 8, y - 20, 16, 1);
   }
 }
+// v4.02 ev11: プレイヤーのシルエット縁取り用 (画像スキンはオフスクリーンで緑シルエットを抽出)
+let _ev11SilCache = {};
+function ev11Silhouette(img, w, h) {
+  const key = playerSkin + "_" + Math.round(w) + "x" + Math.round(h);
+  if (_ev11SilCache[key]) return _ev11SilCache[key];
+  try {
+    const cv = document.createElement("canvas"); cv.width = Math.max(1, Math.ceil(w)); cv.height = Math.max(1, Math.ceil(h));
+    const cx = cv.getContext("2d"); if (!cx) return null;
+    cx.drawImage(img, 0, 0, w, h);
+    cx.globalCompositeOperation = "source-in";
+    cx.fillStyle = "#2ecc40"; cx.fillRect(0, 0, cv.width, cv.height);
+    _ev11SilCache[key] = cv; return cv;
+  } catch (e) { return null; }
+}
 function drawPlayer(o) {
   const A = st.anim, blink = Math.floor(performance.now() / 80) % 2 === 0;
   if (st.mode === "play" && st.speedT > 0 && (st.speedT > 1 || blink)) {
@@ -2701,18 +2757,30 @@ function drawPlayer(o) {
       const h = playerSkin === "s" ? 76 : 58, w = h * (img.naturalWidth / img.naturalHeight);
       const bob = opt.moving ? Math.abs(Math.sin(opt.walk || 0)) * 4 : 0;
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 14, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); if (evIs(9)) g.scale(1, -1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
+      if (evIs(11) && (st.mode === "play" || st.mode === "ready")) {
+        // v4.02: シルエットに沿った緑の縁取り (緑シルエットを8方向にずらして重ねる。作れなければ緑のグローで代用)
+        const sil = ev11Silhouette(img, w, h);
+        if (sil) {
+          for (const o2 of [[3, 0], [-3, 0], [0, 3], [0, -3], [2, 2], [2, -2], [-2, 2], [-2, -2]]) {
+            g.save(); g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); g.drawImage(sil, -w / 2 + o2[0], -h + o2[1], w, h); g.restore();
+          }
+        } else {
+          g.save(); g.shadowColor = "#2ecc40"; g.shadowBlur = 14; g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
+        }
+      }
+      g.save(); g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
     } else {
       let styled = opt;
       if (playerSkin === "girl") styled = Object.assign({}, opt, { skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214", stripe: "#fff" });
       else if (playerSkin === "leader") styled = Object.assign({}, opt, { skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null });
       else if (playerSkin === "announcer") styled = Object.assign({}, opt, { skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
-      if (evIs(9)) {
-        g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 13, 4, 0, 0, 7); g.fill();
-        g.save(); g.translate(x, y); g.scale(1, -1); g.translate(-x, -y);
-        drawChar(x, y, Object.assign({}, styled, { noShadow: true }));
+      if (evIs(11) && (st.mode === "play" || st.mode === "ready")) {
+        // v4.02: シルエットに沿った緑の縁取り (緑一色を少し大きく描いてから本体を重ねる)
+        g.save(); g.translate(x, y); g.scale(1.09, 1.09); g.translate(-x, -y);
+        drawChar(x, y, Object.assign({}, styled, { noShadow: true, body: "#2ecc40", dark: "#2ecc40", pants: "#2ecc40", boots: "#2ecc40", skin: "#2ecc40", hat: "#2ecc40", hatDark: "#2ecc40", stripe: "#2ecc40" }));
         g.restore();
-      } else drawChar(x, y, styled);
+      }
+      drawChar(x, y, styled); // v4.02: ⑨の上下反転は廃止 (後ろ歩きは残す)
     }
   };
   if (st.mode === "reviving" && A && A.type === "big_smoke_revive") {
@@ -2747,11 +2815,7 @@ function drawPlayer(o) {
     g.strokeStyle = "#ffd84a"; g.lineWidth = 3; g.fillStyle = "rgba(255,216,74,.18)";
     g.beginPath(); g.arc(st.x, st.y - 8, 30 * pulse, 0, 7); g.fill(); g.stroke();
   }
-  // v4.01 ev11: プレイヤーを緑で縁取り (CPUと見分けるため)
-  if (evIs(11) && (st.mode === "play" || st.mode === "ready")) {
-    g.strokeStyle = "#2ecc40"; g.lineWidth = 3;
-    g.beginPath(); g.arc(st.x, st.y - 8, 34, 0, 7); g.stroke();
-  }
+  // v4.02: 円の縁取りは廃止 (シルエット縁取りは drawP 内で行う)
 }
 function drawItems() {
   if (gameMode === "noitem") return;
@@ -2990,14 +3054,9 @@ function draw() {
     const pBob = (p.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 100)) * 4 : 0;
     if (evIs(12)) {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
-      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); if (!evDrawImg(evImgFlower, 0, 0, 58, pFace)) drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true, noShadow: true }); g.restore(); }
-      else if (!evDrawImg(evImgFlower, p.x, p.y + 18 - pBob, 58, pFace)) drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+      if (!evDrawImg(evImgFlower, p.x, p.y + 18 - pBob, 58, pFace)) drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
     } else if (evIs(8)) {
-      if (evIs(9)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 13, 4, 0, 0, 7); g.fill(); g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null, noShadow: true }); g.restore(); }
-      else drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
-    } else if (evIs(9)) {
-      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 13, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true, noShadow: true }); g.restore();
+      drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
     } else if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
       const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
@@ -3017,8 +3076,8 @@ function draw() {
       drawChar(0, 0, { walk: performance.now() / 100, moving: true, face: 1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null, noShadow: true });
       g.restore(); continue;
     }
-    if (evIs(12)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(d.x, d.y + 19, 14, 4, 0, 0, 7); g.fill(); if (!evDrawImg(evImgDog, d.x, d.y + 18, 50, d.vx >= 0 ? 1 : -1)) drawDog(d); continue; }
-    if (evIs(9)) { d.vx = -d.vx; d.ux = -d.ux; drawDog(d, true); d.vx = -d.vx; d.ux = -d.ux; continue; }
+    if (evIs(12)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(d.x, d.y + 19, 14, 4, 0, 0, 7); g.fill(); if (d.redGlow) { g.fillStyle = "rgba(255,30,30,.4)"; g.beginPath(); g.arc(d.x, d.y + 2, 34, 0, 7); g.fill(); g.strokeStyle = "#ff2222"; g.lineWidth = 3; g.beginPath(); g.arc(d.x, d.y + 2, 34, 0, 7); g.stroke(); } if (!evDrawImg(evImgDog, d.x, d.y + 18, 50, d.vx >= 0 ? 1 : -1)) drawDog(d); continue; }
+    if (evIs(9)) { d.vx = -d.vx; d.ux = -d.ux; drawDog(d); d.vx = -d.vx; d.ux = -d.ux; continue; } // v4.02: 上下反転なし、後ろ向きのまま描く
     drawDog(d);
   }
   for (const h of (st.shooters || [])) {
@@ -3030,9 +3089,6 @@ function draw() {
     if (evIs(12)) {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(h.x, h.y + 15, 14, 4, 0, 0, 7); g.fill();
       if (!evDrawImg(evImgBoy, h.x, h.y + 14, 58, shFace)) drawChar(h.x, h.y + 14, shStyle);
-    } else if (evIs(9)) {
-      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(h.x, h.y + 15, 13, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(h.x, h.y + 14); g.scale(1, -1); drawChar(0, 0, Object.assign({}, shStyle, { noShadow: true })); g.restore();
     } else drawChar(h.x, h.y + 14, shStyle);
     g.lineCap = "butt"; g.strokeStyle = "#111"; g.lineWidth = 4; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 24, h.y - 14 + uy * 24); g.stroke();
     g.strokeStyle = "#7a5530"; g.lineWidth = 5; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 4, h.y - 14 + uy * 4); g.stroke();
@@ -3088,9 +3144,11 @@ function draw() {
   if (st.mode === "ready") g.fillText(Math.ceil(st.cd), W / 2, 175);
   if (st.mode === "title") {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
-    if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
+    if (titleView === "root") g.fillRect(0, 0, W, H);
+    else if (titleView === "game") { g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56); g.fillStyle = "rgba(16, 20, 28, 0.84)"; g.fillRect(0, 56, W, H - 56); } // v4.02修正: ゲーム選択画面は上部の帯を黒く残し、文字なし
+    else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; if (titleView !== "event") g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.01", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.02", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3256,7 +3314,7 @@ function draw() {
         const focused = endCursor === b.idx;
         g.fillStyle = focused ? "#e8553b" : "#252c3d"; g.strokeStyle = focused ? "#ffe04a" : "#778"; g.lineWidth = focused ? 3 : 1.5;
         g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
-        g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((focused ? "▶ " : "") + b.label.replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
+        g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((focused ? "▶ " : "") + ((b.idx === 1 && ev) ? "⌂ イベント選択に戻る" : b.label).replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
       }
       g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("A/D・W/S: 選択　Space/Enter: 決定　クリックでも操作できます", W / 2, 356);
       g.restore();
@@ -3279,7 +3337,7 @@ function draw() {
       const focused = endCursor === b.idx;
       g.fillStyle = focused ? "#157a2a" : "#252c3d"; g.strokeStyle = focused ? "#ffe04a" : "#778"; g.lineWidth = focused ? 3 : 1.5;
       g.fillRect(b.x, b.y, b.w, b.h); g.strokeRect(b.x, b.y, b.w, b.h);
-      g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((focused ? "▶ " : "") + b.label.replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
+      g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((focused ? "▶ " : "") + ((b.idx === 1 && ev) ? "⌂ イベント選択に戻る" : b.label).replace(/^▶ /, ""), b.x + b.w / 2, b.y + 23);
     }
     g.fillStyle = "#444"; g.font = "12px monospace"; g.fillText("A/D・W/S: 選択　Space/Enter: 決定　クリックでも操作できます", W / 2, 356);
   }
