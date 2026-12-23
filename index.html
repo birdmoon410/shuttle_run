@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.9</title>
+<title>板門店 シャトルラン v3.10</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2620,7 +2620,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.9", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.10", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3119,6 +3119,13 @@ function olFastSend(conn, body) {
 // fast路そのものが無い相手にだけ、順序付き路が空いている場合に限り送る。
 // fastが一度も開かない環境でゲストが全く動かなくなるのを防ぐための保険。
 function olSendStateToGuest(conn, pkt, body) {
+  // v3.10: 大きいパケットは fast の断片化ロスを避け、空いている場合に限り従来路で送る。
+  if (body.length > 14000) {
+    const dc0 = conn && conn.dataChannel;
+    if (dc0 && dc0.bufferedAmount > 4096) return;
+    try { conn.send(pkt); } catch (e) {}
+    return;
+  }
   if (olFastSend(conn, body)) return;
   const f = conn && conn.fast;
   if (f && f.readyState === "open") return;
@@ -3472,10 +3479,14 @@ function olMergeBullets(list) {
 // ゲスト側: 毎フレームの補間（なめらか表示）と自分のキャラの先行移動（入力の遅れを感じさせない）
 function olGuestStep(dt) {
   if (OL.phase === "result") OL.resultCutinT = (OL.resultCutinT || 0) + dt;
-  // v3.9: 凍結中はパケットが1つ落ちても演出が止まらないよう、ゲスト側でも
-  // 死亡演出タイマーを進める。ホストの権威ある値が届けばそこで上書きされる。
-  if (OL.phase === "play" && OL.fr) {
-    for (const o of OL.players) if (!o.alive && o.deathAnimActive) o.deathAnimT = Math.min(2.2, (o.deathAnimT || 0) + dt);
+  // v3.10: 死亡演出タイマーは凍結フラグに頼らず進める。状態パケットが
+  // 届かなくても、死亡通知だけで演出が進む。ホストの権威ある値が
+  // 届けばそこで上書きされる。2.2秒で演出を終え墓表示にする。
+  if (OL.phase === "play") {
+    for (const o of OL.players) if (!o.alive && o.deathAnimActive) {
+      o.deathAnimT = Math.min(2.2, (o.deathAnimT || 0) + dt);
+      if (o.deathAnimT >= 2.2) o.deathAnimActive = false;
+    }
   }
   const now = performance.now();
   const sinceState = OL.lastStateAt ? Math.max(0, (now - OL.lastStateAt) / 1000) : 0;
@@ -3615,6 +3626,25 @@ function olHandleGuestMsg(msg) {
     OL.bgmMp3 = !!msg.mp3; // ゲスト自身のCキーではなくホストの選択に従う
     OL.bgmIdx = (msg.bgm | 0) % BGM_TRACKS.length;
     if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
+  } else if (msg.t === "death") {
+    // v3.10: 死亡通知。状態パケットを待たずに即座に死亡を反映する。
+    // alive=false にするだけで、ゲスト側の先行移動は止まり死亡演出が始まる。
+    const dp = OL.players.find(x => x.id === msg.id);
+    if (dp) {
+      // 再送された死亡通知で演出タイマーを0に戻さない（0.5秒ごとに
+      // 振り出しに戻って演出が進まなくなるのを防ぐ）。
+      const wasAlive = dp.alive;
+      dp.alive = false;
+      dp.deathType = msg.type || "caught";
+      dp.deathReason = msg.reason || "";
+      if (typeof msg.x === "number") { dp.x = msg.x; dp.ax = msg.x; }
+      if (typeof msg.y === "number") { dp.y = msg.y; dp.ay = msg.y; }
+      dp.deathAnimActive = true;
+      if (wasAlive) dp.deathAnimT = 0;
+      dp.moving = false;
+      dp._init = true;
+      if (msg.msg) OL.msg = msg.msg;
+    }
   } else if (msg.t === "state") {
     if (OL.lastStateN === undefined) OL.lastStateN = -1;
     if (msg.n !== undefined) { if (msg.n <= OL.lastStateN) return; OL.lastStateN = msg.n; } // 古い状態は捨てる
@@ -3760,6 +3790,15 @@ function olStartMatch() {
   if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
   olBroadcast({ t: "start", mode: OL.olMode, btl: OL.battleTimeLimit, mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
+// v3.10: 死亡専用の小さな通知。周期的な状態ストリームとは独立させ、
+// 両方の路で送る。状態パケットが1つ落ちても、死亡だけはゲストに届く。
+function olSendDeathEvent(p) {
+  if (!OL.isHost) return;
+  const msg = { t: "death", id: p.id, type: p.deathType || "caught", reason: p.deathReason || "", msg: OL.msg || "", x: Math.round(p.x), y: Math.round(p.y) };
+  const body = JSON.stringify(msg, olNum);
+  OL.conns.forEach(c => { if (c && c.open) olFastSend(c, body); });
+  olBroadcast(msg);
+}
 function olKillPlayer(p, reason, type, force, killerId) {
   if (!p.alive || (!force && OL.globalInvT > 0)) return;
   if (OL.olMode === "battle" && p.role === "guard") return; // 監視側(鬼)は罠や敵で脱落しない
@@ -3791,6 +3830,7 @@ function olKillPlayer(p, reason, type, force, killerId) {
   }
   const verb = type === "mine" ? "爆死した！" : (type === "shot" ? "撃たれて倒れた！" : reason);
   OL.msg = p.name + " が " + verb;
+  olSendDeathEvent(p);
   olCheckSurvivalEnd();
 }
 function playFanfare() {
@@ -4049,9 +4089,15 @@ function olBroadcastState(dt, force) {
         olBroadcast(staticMsg);
       }
       const body = JSON.stringify(pkt, olNum);
+      // v3.10: フェーズが変わった瞬間の状態は、従来路でも1通だけ送る。
+      // fast が1通落ちても、リザルト等の切り替わりだけは届く。重複は
+      // ゲスト側の通番チェックで捨てられる。
+      const phaseChanged = OL._lastStatePhase !== undefined && OL._lastStatePhase !== pkt.phase;
+      OL._lastStatePhase = pkt.phase;
       OL.conns.forEach(c => {
         if (!c || !c.open) return;
         olSendStateToGuest(c, pkt, body);
+        if (phaseChanged) { try { c.send(pkt); } catch (e) {} }
       });
     }
 }
@@ -4161,6 +4207,12 @@ function olUpdate(dt) {
           stopBgm();
           playFanfare();
         }
+      }
+      // v3.10: 凍結中は死亡通知を0.5秒ごとに再送する。1通落ちても届く。
+      OL._deathResend = (OL._deathResend || 0) + dt;
+      if (OL._deathResend >= 0.5) {
+        OL._deathResend = 0;
+        for (const dp of OL.players) if (!dp.alive && dp.deathAnimActive) olSendDeathEvent(dp);
       }
       // v3.9: 凍結中も状態を送る。最初の凍結ティックとリザルト移行時は即送る。
       olBroadcastState(dt, OL.freezeT < 0.05 || OL.phase === "result");
