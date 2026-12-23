@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.10</title>
+<title>板門店 シャトルラン v4.0</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -231,6 +231,7 @@
     <div class="rank-tabs">
       <button id="at-single" class="active">シングル脱北</button>
       <button id="at-vs">VS脱北</button>
+      <button id="at-event">イベント戦</button>
       <button id="at-equip">実績装備</button>
     </div>
     <div id="ach-hint" style="text-align:center;color:#9aa8c7;font-size:11px;margin:-4px 0 8px;">←/→ (A/D) キーでタブ切替</div>
@@ -258,6 +259,7 @@
       <button id="rt-normal" class="active">通常</button>
       <button id="rt-noitem">ノーアイテム</button>
       <button id="rt-endless">エンドレス</button>
+      <button id="rt-ev10">あやうし！脱北者</button>
     </div>
     <div id="rank-content"></div>
     <div class="rank-actions">
@@ -327,7 +329,7 @@ const ACH_DEFS = [
   { id: "arsonist_revive",  icon: "🔥", title: "これから毎日家を焼こうぜ？", desc: "復活チャンスで「放火魔」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "tori2" },
   { id: "ceo_revive",       icon: "💼", title: "人生の花をどこで咲かせるか", desc: "復活チャンスで「経営者」を出す", lockedDesc: "復活チャンスで「？？？」を出す", afterStaffCredit: true, unlockChar: "tori1" },
   { id: "shibari_play",   icon: "⛓", title: "縛りプレイ",             desc: "通常モードでノーアイテムクリアを達成する" },
-  { id: "mikan",          icon: "🧩", title: "未完",                   desc: "通常モードで19/20回で死亡する" },
+  { id: "mikan",          icon: "🧩", title: "最後の審判",             desc: "通常モードで19/20回で死亡する" },
   { id: "nissy",          icon: "🌈", title: "にっしー",               desc: "加速・防弾・閃光全ての効果を重ね掛けする", hint: "ヒント：サポートアイテムを...?" },
   { id: "leader_clear",   icon: "🫡", title: "お前が脱北！？",         desc: "総書記長でクリアする" },
   { id: "fusei_kakurei",  icon: "⏰", title: "風声鶴唳",               desc: "0回で時間切れになる" },
@@ -383,7 +385,24 @@ const ACH_DEFS = [
   { id: "vs_mottai",      category: "vs", icon: "👵", title: "もったいないばあさん", desc: "アイテムを持った状態で死亡する" },
   { id: "vs_omen_get",    category: "vs", icon: "🔮", title: "復活の兆し",         desc: "VS脱北で「復活の兆し」を入手する" },
   { id: "vs_revive_ok",   category: "vs", icon: "✨", title: "不屈の脱北者",       desc: "VS脱北で復活チャンスに成功する" },
-  { id: "vs_revive_ng",   category: "vs", icon: "😞", title: "卑屈の脱北者",       desc: "VS脱北で復活チャンスに失敗する" }
+  { id: "vs_revive_ng",   category: "vs", icon: "😞", title: "卑屈の脱北者",       desc: "VS脱北で復活チャンスに失敗する" },
+  // イベント戦 実績
+  { id: "ev_first",    category: "event", icon: "🎪", title: "イベント脱北者",     desc: "イベント脱北を初めてクリアする" },
+  { id: "ev_5",        category: "event", icon: "🎉", title: "パーティ荒らし",     desc: "イベント脱北を5種類クリアする" },
+  { id: "ev_10kinds",  category: "event", icon: "😈", title: "アンファン・テリブル", desc: "イベント脱北を10種類クリアする" },
+  { id: "ev_all",      category: "event", icon: "🦅", title: "アルバトロス",       desc: "イベント脱北を全てクリアする" },
+  { id: "ev1",  category: "event", icon: "⚡", title: "電光石火で駆け抜けろ", desc: "" },
+  { id: "ev2",  category: "event", icon: "💨", title: "閃光の世界",         desc: "" },
+  { id: "ev3",  category: "event", icon: "🫡", title: "総書記長、出撃",     desc: "" },
+  { id: "ev4",  category: "event", icon: "🔫", title: "銃は剣よりも強し",   desc: "" },
+  { id: "ev5",  category: "event", icon: "🧰", title: "3種の神器",         desc: "" },
+  { id: "ev6",  category: "event", icon: "↔", title: "反復横跳びの神",     desc: "" },
+  { id: "ev7",  category: "event", icon: "💀", title: "命懸けの往復",       desc: "" },
+  { id: "ev8",  category: "event", icon: "📢", title: "アナウンサーの逆襲", desc: "" },
+  { id: "ev9",  category: "event", icon: "🔄", title: "ンラルトャシ店門板", desc: "" },
+  { id: "ev10", category: "event", icon: "⏱", title: "あやうし！脱北者",   desc: "あやうし！脱北者を1回プレイする" },
+  { id: "ev11", category: "event", icon: "👥", title: "エスケープイレブン", desc: "" },
+  { id: "ev12", category: "event", icon: "🪞", title: "自分がライバル",     desc: "", lockedTitle: "???", lockedDesc: "ヒント：通常モードをクリアすると...!?" }
 ];
 const DEFAULT_PLATE = "forest";
 const NORMAL_CLEAR_PLATE_ID = "goldm";
@@ -897,7 +916,7 @@ function renderEquip() {
   if (c && c.scrollIntoView) c.scrollIntoView({ block: "nearest" });
 }
 function setAchTab(tab) {
-  if (tab !== "single" && tab !== "vs" && tab !== "equip") return;
+  if (tab !== "single" && tab !== "vs" && tab !== "event" && tab !== "equip") return;
   achTab = tab;
   achCursor = 0;
   if (tab === "equip") {
@@ -914,9 +933,11 @@ function renderAch() {
   const tabVs = document.getElementById("at-vs");
   if (tabSingle) tabSingle.classList.toggle("active", achTab === "single");
   if (tabVs) tabVs.classList.toggle("active", achTab === "vs");
+  const tabEvent = document.getElementById("at-event");
+  if (tabEvent) tabEvent.classList.toggle("active", achTab === "event");
   const tabEquip = document.getElementById("at-equip");
   if (tabEquip) tabEquip.classList.toggle("active", achTab === "equip");
-  ["single", "vs", "equip"].forEach(t => {
+  ["single", "vs", "event", "equip"].forEach(t => {
     const bt = document.getElementById("at-" + t);
     if (bt) bt.classList.toggle("kbcur", t === achTab && (achTab !== "equip" || eqZone === "tabs"));
   });
@@ -937,7 +958,7 @@ function renderAch() {
   if (achCursor >= totalRows) achCursor = totalRows - 1;
   if (achCursor < 0) achCursor = 0;
   const count = vis.filter(a => !!achState.unlocked[a.id]).length;
-  const tabName = achTab === "vs" ? "VS脱北" : "シングル脱北";
+  const tabName = achTab === "vs" ? "VS脱北" : (achTab === "event" ? "イベント戦" : "シングル脱北");
   document.getElementById("ach-summary").textContent = `${tabName} 達成数: ${count} / ${vis.length}`;
   const listEl = document.getElementById("ach-list");
   listEl.innerHTML = ordered.map((a, i) => {
@@ -974,6 +995,7 @@ function toggleAchModal() {
 }
 document.getElementById("at-single").addEventListener("click", () => { setAchTab("single"); sound(560, 0.04); });
 document.getElementById("at-vs").addEventListener("click", () => { setAchTab("vs"); sound(560, 0.04); });
+document.getElementById("at-event").addEventListener("click", () => { setAchTab("event"); sound(560, 0.04); });
 document.getElementById("at-equip").addEventListener("click", () => { setAchTab("equip"); sound(560, 0.04); });
 document.getElementById("ach-list").addEventListener("click", e => {
   const it = e.target.closest ? e.target.closest("[data-eq]") : null;
@@ -996,6 +1018,11 @@ const ROOT_MENU_RECTS = [
   { idx: 1, x: W / 2 - 215, y: 185, w: 205, h: 110, label: "VS脱北",       sub: "最大4人オンライン/CPU" },
   { idx: 2, x: W / 2 + 10,  y: 185, w: 205, h: 110, label: "実績",         sub: "達成記録を確認" },
   { idx: 3, x: W / 2 + 235, y: 185, w: 205, h: 110, label: "設定",         sub: "音量・キー・データ管理" }
+];
+const GAME_MENU_RECTS = [
+  { idx: 0, x: W / 2 - 330, y: 185, w: 205, h: 110, label: "通常脱北", sub: "通常・ノーアイテム・エンドレス" },
+  { idx: 1, x: W / 2 - 105, y: 185, w: 205, h: 110, label: "イベント脱北", sub: "設定されたシチュエーションで遊ぶ" },
+  { idx: 2, x: W / 2 + 120, y: 185, w: 205, h: 110, label: "もどる", sub: "タイトルへ" }
 ];
 let titleCursor = 0;
 let endCursor = 0;
@@ -1219,6 +1246,17 @@ const plateCharImgs = {
 plateCharImgs.young.src = "young.png";
 plateCharImgs.tori2.src = "tori2.png";
 plateCharImgs.tori1.src = "tori1.png";
+// v4.0 ev12: 敵の見た目になる画像 (無ければ通常描画にフォールバック)
+const evImgFlower = new Image(); evImgFlower.src = "flower.png";
+const evImgDog = new Image(); evImgDog.src = "dog.png";
+const evImgFack = new Image(); evImgFack.src = "fack.png";
+const evImgBoy = new Image(); evImgBoy.src = "boy.png";
+function evDrawImg(img, x, y, h, face) {
+  if (!img || !img.complete || !img.naturalWidth) return false;
+  const w = h * (img.naturalWidth / img.naturalHeight);
+  g.save(); g.translate(x, y); if (face < 0) g.scale(-1, 1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
+  return true;
+}
 let st = {
   mode: "title", msg: "", x: 70, y: 210, face: 1, walk: 0, laps: 0, level: 1, t: 0, target: 1, miss: 0, cd: 0,
   lapInLevel: 0, flash: 0, item: null, items: [], speedT: 0, shieldT: 0, stunT: 0, itemTimer: 4, fxFlash: 0, elapsed: 0, newRank: 0
@@ -1232,6 +1270,58 @@ const ITEM_DEF = {
   flash:  { name: "閃光", color: "#ffffff", bg: "#4a4a5a", icon: "💨" }
 };
 const ITEM_TYPES = ["speed", "shield", "flash"];
+// v4.0: イベント脱北 (シングルモード)
+const EVENTS = [
+  { id: 1,  title: "電光石火で駆け抜けろ", char: null, base: "normal", goal: 20, desc: ["加速を極限まで積み重ねた、超スピード脱北！ハンドリングの腕が試される。"] },
+  { id: 2,  title: "閃光の世界", char: null, base: "normal", goal: 20, desc: ["度重なる窮地を経た脱北者はついに自分以外の時を止める究極の力を手に入れた。5秒間の無の世界へ。"] },
+  { id: 3,  title: "総書記長、出撃", char: ["boy", "girl", "s"], base: "normal", goal: 20, desc: ["あまりの脱北に怒りを覚えた総書記長が自ら板門店へ。アナウンサーの援護射撃を掻い潜りつつ、脱北王vs総書記長の頂上決戦。"] },
+  { id: 4,  title: "銃は剣よりも強し", char: null, base: "normal", goal: 20, desc: ["結局どんな障害物を置いても銃が最強になってしまうんだよね。本気の弾幕を避けきれるか！？"] },
+  { id: 5,  title: "3種の神器かき集めレース", char: null, base: "endless", goal: Infinity, desc: ["僕らの脱北を手助けする、閃光、加速、防弾の3種のアイテム。全ての効果をいち早く発動せよ！"] },
+  { id: 6,  title: "反復横跳びの神", char: null, base: "normal", goal: 20, desc: ["存在は薄くても地味に厄介なヤツらが覚醒。閃光も効かなくなった上、スピードアップした彼らに当たらず走り切れ！"] },
+  { id: 7,  title: "命懸けの往復", char: null, base: "noitem", goal: 2, desc: ["今回の脱北ノルマはわずか2回。アイテム無し、敵の攻撃は本気モード！"] },
+  { id: 8,  title: "アナウンサーの逆襲", char: "leader", base: "normal", goal: 20, desc: ["内部抗争の果てにアナウンサー達が反旗を翻す。...って捕まえる側？犬もアナウンサー...?み、ミサイルも...????"] },
+  { id: 9,  title: "ンラルトャシ店門板", char: null, base: "normal", goal: 20, desc: ["20回からカウントダウンのシャトルラン、いえンラルトャシ。後ろ歩きのプレイヤーに操作もタジタジ！？"] },
+  { id: 10, title: "あやうし！脱北者", char: null, base: "endless", goal: Infinity, desc: ["VSサバイバルモードが1人プレイで再登場！極限の弾幕ゲームを堪能せよ。"] },
+  { id: 11, title: "エスケープイレブン", char: null, base: "normal", goal: Infinity, desc: ["総勢11人の生き残りサバイバル！自分そっくりな敵を蹴落とし、最後の1人まで生き残れ！"] },
+  { id: 12, title: "自分がライバル", char: "s", base: "normal", goal: 20, desc: ["敵は己が心の中に常にあり。大学生となったとりしゅーよ、かつての自分に打ち勝て！"] }
+];
+const EV_NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫"];
+let ev = null;
+let evCursor = 0, evScroll = 0, evCharCursor = 0, gameCursor = 0;
+function evIs(id) { return !!(ev && ev.id === id); }
+function evGoal() { return ev ? ev.goal : GOAL; }
+function evIsLocked(e) { return e.id === 12 && !isSecretSkinUnlocked(); }
+function evCharLabel(e) {
+  if (!e) return "";
+  if (e.char === null) return "任意";
+  if (Array.isArray(e.char)) return e.char.map(c => SKIN_LABEL[c] || c).join(" / ");
+  return SKIN_LABEL[e.char] || e.char;
+}
+function evBest(id) {
+  if (id === 10) { const l = rankings.ev10 || []; return l.length ? l[0].time : null; }
+  const r = (rankings.event || {})[id]; return r ? r.time : null;
+}
+function evBestStr(id) { const t = evBest(id); return t == null ? "---" : fmtTime(t); }
+function evRecordBest(id, time) {
+  if (!rankings.event) rankings.event = {};
+  const cur = rankings.event[id];
+  if (!cur || time < cur.time) { rankings.event[id] = { time, date: Date.now() }; saveRankings(); }
+}
+function evClearedIds() { return Object.keys(achState.unlocked || {}).filter(k => /^ev(1[0-2]|[1-9])$/.test(k)).map(k => +k.slice(2)); }
+function evOnClear(id, time) {
+  evRecordBest(id, time);
+  unlockAch("ev" + id);
+  unlockAch("ev_first");
+  const n = new Set(evClearedIds()).size;
+  if (n >= 5) unlockAch("ev_5");
+  if (n >= 10) unlockAch("ev_10kinds");
+  if (n >= 12) unlockAch("ev_all");
+}
+function evRankMode() { return evIs(10) ? "ev10" : gameMode; }
+function evCharOptions() {
+  if (ev && Array.isArray(ev.char)) return ev.char.filter(x => x !== "s" || isSecretSkinUnlocked());
+  return SKIN_LIST.filter(x => x !== "o" && (x !== "s" || isSecretSkinUnlocked()));
+}
 
 function fmtTime(sec) {
   const m = Math.floor(sec / 60);
@@ -1256,11 +1346,13 @@ function loadRankings() {
       return {
         normal: Array.isArray(p.normal) ? p.normal : [],
         noitem: Array.isArray(p.noitem) ? p.noitem : [],
-        endless: Array.isArray(p.endless) ? p.endless : []
+        endless: Array.isArray(p.endless) ? p.endless : [],
+        ev10: Array.isArray(p.ev10) ? p.ev10 : [],
+        event: (p.event && typeof p.event === "object") ? p.event : {}
       };
     }
   } catch (e) {}
-  return { normal: [], noitem: [], endless: [] };
+  return { normal: [], noitem: [], endless: [], ev10: [], event: {} };
 }
 function saveRankings() {
   try { localStorage.setItem(RANK_KEY, JSON.stringify(rankings)); } catch (e) {}
@@ -1282,12 +1374,16 @@ function syncBestFromRankings() {
   });
   best.endless = rankings.endless.length > 0 ? rankings.endless[0].laps : 0;
 }
+const RANK_LABEL = { normal: "通常", noitem: "ノーアイテム", endless: "エンドレス", ev10: "あやうし！脱北者" };
 function addRecord(mode, laps, time, cleared = false) {
   const entry = { laps, time, cleared, date: Date.now() };
   const list = rankings[mode];
+  if (!list) return 0;
   list.push(entry);
   if (mode === "endless") {
     list.sort((a, b) => (b.laps - a.laps) || (b.time - a.time));
+  } else if (mode === "ev10") {
+    list.sort((a, b) => (b.time - a.time));
   } else {
     list.sort((a, b) => {
       const ac = a.cleared ? 1 : 0;
@@ -1307,22 +1403,24 @@ function addRecord(mode, laps, time, cleared = false) {
 
 function renderRanking(mode) {
   rankTab = mode;
-  ["normal", "noitem", "endless"].forEach(m => {
-    document.getElementById("rt-" + m).classList.toggle("active", m === mode);
+  ["normal", "noitem", "endless", "ev10"].forEach(m => {
+    const el = document.getElementById("rt-" + m);
+    if (el) el.classList.toggle("active", m === mode);
   });
-  const list = rankings[mode];
+  const list = rankings[mode] || [];
   const box = document.getElementById("rank-content");
   if (!list.length) {
-    box.innerHTML = `<div class="rank-empty">まだ記録がありません。<br>${mode === "endless" ? "プレイして記録を残そう！" : "20回クリアで記録されます！"}</div>`;
+    box.innerHTML = `<div class="rank-empty">まだ記録がありません。<br>${mode === "endless" ? "プレイして記録を残そう！" : (mode === "ev10" ? "あやうし！脱北者をプレイして記録を残そう！" : "20回クリアで記録されます！")}</div>`;
     return;
   }
   const isEnd = mode === "endless";
+  const isEv10 = mode === "ev10";
   let html = `<table class="rank-tbl"><thead><tr><th>順位</th><th>回</th><th>${isEnd ? "生存タイム" : "記録/タイム"}</th><th>日時</th></tr></thead><tbody>`;
   list.forEach((r, i) => {
     const isMe = lastRankEntry && r.date === lastRankEntry.date && r.time === lastRankEntry.time;
     const medal = i === 0 ? "🥇1位" : i === 1 ? "🥈2位" : i === 2 ? "🥉3位" : `${i + 1}位`;
-    const status = isEnd ? fmtTime(r.time) : (r.cleared ? `脱北 ${fmtTime(r.time)}` : `粛清 (${fmtTime(r.time)})`);
-    html += `<tr class="${isMe ? "me" : ""}"><td>${medal}</td><td>${r.laps}${isEnd ? "" : "/" + GOAL}</td><td>${status}</td><td>${fmtDate(r.date)}</td></tr>`;
+    const status = isEv10 ? `生存 ${fmtTime(r.time)}` : (isEnd ? fmtTime(r.time) : (r.cleared ? `脱北 ${fmtTime(r.time)}` : `粛清 (${fmtTime(r.time)})`));
+    html += `<tr class="${isMe ? "me" : ""}"><td>${medal}</td><td>${isEv10 ? "—" : (r.laps + (isEnd ? "" : "/" + GOAL))}</td><td>${status}</td><td>${fmtDate(r.date)}</td></tr>`;
   });
   html += `</tbody></table>`;
   box.innerHTML = html;
@@ -1340,11 +1438,12 @@ function toggleRankModal() {
   else openRankModal(gameMode);
 }
 document.getElementById("rank-close").addEventListener("click", closeRankModal);
-["normal", "noitem", "endless"].forEach(m => {
-  document.getElementById("rt-" + m).addEventListener("click", () => renderRanking(m));
+["normal", "noitem", "endless", "ev10"].forEach(m => {
+  const el = document.getElementById("rt-" + m);
+  if (el) el.addEventListener("click", () => renderRanking(m));
 });
 document.getElementById("rank-clear").addEventListener("click", () => {
-  if (confirm(`「${MODE_LABEL[rankTab]}」モードのランキングをすべて削除しますか？`)) {
+  if (confirm(`「${RANK_LABEL[rankTab] || MODE_LABEL[rankTab]}」モードのランキングをすべて削除しますか？`)) {
     rankings[rankTab] = [];
     saveRankings();
     syncBestFromRankings();
@@ -1610,7 +1709,7 @@ function spawnItem() {
               st.mines.every(m => Math.hypot(x - m.x, y - m.y) > 55) &&
               st.items.every(it => Math.hypot(x - it.x, y - it.y) > 120)
   );
-  const type = ITEM_TYPES[(Math.random() * ITEM_TYPES.length) | 0];
+  const type = evIs(2) ? "flash" : (evIs(1) ? ["shield", "flash"][(Math.random() * 2) | 0] : ITEM_TYPES[(Math.random() * ITEM_TYPES.length) | 0]);
   st.items.push({ x, y, type, life: 16 });
 }
 function useItem() {
@@ -1629,20 +1728,27 @@ function useItem() {
     st.shieldT = 5.0; st.msg = "🛡 防弾発動！(5秒)";
     sound(520, 0.1); setTimeout(() => sound(780, 0.16), 90);
   } else if (type === "flash") {
-    st.stunT = 4.0; st.fxFlash = 0.45; st.bullets = []; st.detect = 0;
+    st.stunT = evIs(2) ? 5.0 : 4.0; st.fxFlash = 0.45; st.bullets = []; st.detect = 0;
     for (const h of st.shooters) { h.aim = null; h.t = Math.min(h.t, 0); }
     for (const d of st.dogs) { d.mode = "rest"; d.t = 0; }
     st.msg = "💨 閃光炸裂！敵を足止め＆弾消去！";
     sound(1400, 0.12); setTimeout(() => sound(180, 0.35), 80);
   }
   if (st.speedT > 0 && st.shieldT > 0 && st.stunT > 0) unlockAch("nissy");
+  // v4.0 ev5: 3種のアイテムを全て発動したら即クリア
+  if (evIs(5) && st.usedItemTypes && st.usedItemTypes.speed && st.usedItemTypes.shield && st.usedItemTypes.flash) win();
 }
 function win() {
   const wasUnlocked = isSecretSkinUnlocked();
   stopBgm();
   st.mode = "clear";
   endCursor = 0;
-  st.newRank = addRecord(gameMode, st.laps, st.elapsed, true);
+  if (ev) {
+    st.newRank = 0;
+    if (!evIs(10)) evOnClear(ev.id, st.elapsed);
+  } else {
+    st.newRank = addRecord(gameMode, st.laps, st.elapsed, true);
+  }
   achState.clearCount = (achState.clearCount || 0) + 1;
   if (!achState.clearedSkins) achState.clearedSkins = {};
   if (SKIN_LIST.includes(playerSkin)) achState.clearedSkins[playerSkin] = true;
@@ -1652,7 +1758,7 @@ function win() {
   const wasGoldmUnlocked = isGoldmPlateUnlocked();
   const wasRainbowUnlocked = isRainbowPlateUnlocked();
   if (!achState.unlockedPlates) achState.unlockedPlates = {};
-  if (gameMode === "noitem") {
+  if (gameMode === "noitem" && !ev) {
     unlockAch("noitem_clr");
     achState.noitemClears = (achState.noitemClears || 0) + 1;
     saveAch();
@@ -1661,7 +1767,7 @@ function win() {
     NOITEM_CLEAR_PLATE_IDS.forEach(id => { achState.unlockedPlates[id] = true; });
     saveAch();
   }
-  if (gameMode === "normal") {
+  if (gameMode === "normal" && !ev) {
     if (!st.usedItemThisRun) unlockAch("shibari_play");
     if (st.elapsed < 85) unlockAch("escape_man");
     if (st.elapsed < 75) unlockAch("re_escape_man");
@@ -1716,11 +1822,23 @@ function endGame(m, type, solo) {
   if (m && m.includes("軍用犬")) unlockAch("dog_bite");
   if (type === "mine" || type === "shot") unlockAch("mine_blast");
   if (type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
-  if (gameMode === "normal" && st.laps === 19) unlockAch("mikan");
-  if (gameMode === "endless" && st.laps >= 20) unlockAch("endless_15");
-  if (gameMode === "endless" && st.laps >= 50) unlockAch("endless_100");
+  if (gameMode === "normal" && !ev && st.laps === 19) unlockAch("mikan");
+  if (gameMode === "endless" && !ev && st.laps >= 20) unlockAch("endless_15");
+  if (gameMode === "endless" && !ev && st.laps >= 50) unlockAch("endless_100");
   st.mode = "dying";
-  st.newRank = (st.laps > 0 || st.elapsed >= 1) ? addRecord(gameMode, st.laps, st.elapsed, false) : 0;
+  if (evIs(10)) {
+    st.newRank = (st.elapsed >= 1) ? addRecord("ev10", 0, st.elapsed, false) : 0;
+    unlockAch("ev10");
+    unlockAch("ev_first");
+    const n10 = new Set(evClearedIds()).size;
+    if (n10 >= 5) unlockAch("ev_5");
+    if (n10 >= 10) unlockAch("ev_10kinds");
+    if (n10 >= 12) unlockAch("ev_all");
+  } else if (ev) {
+    st.newRank = 0;
+  } else {
+    st.newRank = (st.laps > 0 || st.elapsed >= 1) ? addRecord(gameMode, st.laps, st.elapsed, false) : 0;
+  }
   st.msg = m;
   const effType = (playerSkin === "o" && st.revived) ? "mine" : ((type === "shot") ? "mine" : (type || "caught"));
   st.anim = { type: effType, t: 0, dir: st.lastHit || 1, solo: !!solo, selfKill: m === "自爆！" };
@@ -1734,26 +1852,63 @@ function endGame(m, type, solo) {
     });
   }
 }
+// v4.0 ev11: 敵の標的はプレイヤーか生き残っているCPUのうち近い方
+function evNearestEntity(x, y) {
+  let best = { x: st.x, y: st.y, cpu: null, d: Math.hypot(st.x - x, st.y - y) };
+  if (evIs(11)) {
+    for (const c of (st.evCpus || [])) {
+      if (!c.alive) continue;
+      const d = Math.hypot(c.x - x, c.y - y);
+      if (d < best.d) best = { x: c.x, y: c.y, cpu: c, d };
+    }
+  }
+  return best;
+}
+function ev11KillCpu(c) {
+  if (!c || !c.alive) return;
+  c.alive = false;
+  st.msg = c.name + " が脱落！";
+  playExplosion();
+  if ((st.evCpus || []).every(x => !x.alive)) win();
+}
+function ev11Update(dt) {
+  if (!evIs(11)) return;
+  for (const c of (st.evCpus || [])) {
+    if (!c.alive) continue;
+    const tx = LX[c.target];
+    const dx = tx - c.x;
+    const step = c.sp * dt;
+    if (Math.abs(dx) <= step) { c.x = tx; c.target ^= 1; c.laps++; }
+    else c.x += Math.sign(dx) * step;
+    c.y = Math.max(F.y0, Math.min(F.y1, c.y + Math.sin((st.elapsed + c.seed) * 0.8) * 30 * dt));
+    c.face = dx > 0 ? 1 : -1;
+    c.walk += dt * 14; c.moving = true;
+  }
+}
 function moveSoldiers(dt) {
   const safe = st.x < 105 || st.x > W - 105;
   const inv = st.shieldT > 0;
   const stunned = st.stunT > 0;
-  const o = st.soldiers[0];
-  o.grace = Math.max(0, o.grace - dt);
-  if (!stunned) {
+  for (const o of (st.soldiers || [])) {
+    o.grace = Math.max(0, o.grace - dt);
+    if (stunned) continue;
+    const tgt = evNearestEntity(o.x, o.y);
     const sp = o.grace > 0 ? 0 : Math.min(200, 95 + 8 * st.level);
-    const dx = st.x - o.x, dy = st.y - o.y, d = Math.hypot(dx, dy) || 1;
+    const dx = tgt.x - o.x, dy = tgt.y - o.y, d = Math.hypot(dx, dy) || 1;
     o.x = Math.max(110, Math.min(W - 110, o.x + dx / d * sp * dt));
     o.y = Math.max(F.y0, Math.min(F.y1, o.y + dy / d * sp * dt));
-    if (!inv && o.grace <= 0 && Math.hypot(st.x - o.x, st.y - o.y) < 20) { endGame(altGuard ? "大江裕に捕まった！" : "兵士に捕まった！", "caught"); return; }
+    if (!inv && o.grace <= 0 && Math.hypot(tgt.x - o.x, tgt.y - o.y) < 20) {
+      if (tgt.cpu) ev11KillCpu(tgt.cpu);
+      else { endGame(altGuard ? "大江裕に捕まった！" : "兵士に捕まった！", "caught"); return; }
+    }
   }
   if (updateEnemies(dt, safe, inv, stunned)) return;
   const cd = Math.max(1.3, 2.8 - 0.15 * st.level);
   for (const h of st.shooters) {
     h.flash = Math.max(0, h.flash - dt);
-    if (safe || stunned) { h.aim = null; if (h.t > 0) h.t = 0; continue; }
+    if ((safe && !evIs(7)) || stunned) { h.aim = null; if (h.t > 0) h.t = 0; continue; }
     h.t += dt;
-    if (!h.aim && h.t >= cd - 0.6 && h.t < cd) h.aim = { x: st.x, y: st.y - 12 };
+    if (!h.aim && h.t >= cd - 0.6 && h.t < cd) { const at = evNearestEntity(h.x, h.y); h.aim = { x: at.x, y: at.y - 12 }; }
     if (h.t >= cd) {
       const a = h.aim || { x: st.x, y: st.y - 12 }, ex = a.x - h.x, ey = a.y - (h.y - 20), l = Math.hypot(ex, ey) || 1;
       st.bullets.push({ x: h.x, y: h.y - 20, vx: ex / l * 250, vy: ey / l * 250 });
@@ -1762,7 +1917,13 @@ function moveSoldiers(dt) {
   }
   for (const b of st.bullets) {
     b.x += b.vx * dt; b.y += b.vy * dt;
-    if (!safe && !inv && Math.hypot(b.x - st.x, b.y - (st.y - 12)) < 14) { st.lastHit = b.vx >= 0 ? 1 : -1; endGame("撃たれた！", "shot"); return; }
+    if (evIs(11)) {
+      for (const c of (st.evCpus || [])) {
+        if (c.alive && Math.hypot(b.x - c.x, b.y - (c.y - 12)) < 14) { ev11KillCpu(c); b.x = -9999; break; }
+      }
+      if (b.x === -9999) continue;
+    }
+    if ((!safe || evIs(7)) && !inv && Math.hypot(b.x - st.x, b.y - (st.y - 12)) < 14) { st.lastHit = b.vx >= 0 ? 1 : -1; endGame("撃たれた！", "shot"); return; }
   }
   st.bullets = st.bullets.filter(b => b.x > 105 && b.x < W - 105 && b.y > 0 && b.y < H);
 }
@@ -1773,7 +1934,7 @@ function addMine() {
 }
 function addPatrol() {
   const [x, y] = randPos(260, W - 260, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 160 && st.patrols.every(p => Math.abs(x - p.x) > 150));
-  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * 110, grace: 1.5 });
+  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * (evIs(6) ? 220 : 110), grace: 1.5 });
 }
 function addDog() {
   const [x, y] = randPos(250, W - 250, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 350);
@@ -1783,9 +1944,11 @@ function addLight() {
   st.lights.push({ state: "wait", t: 0.5 + Math.random() * 1.2, tx: 0, ty: 0, x: 0, y: 0, sx: 0, sy: 0, r: 95, grace: 1.5 });
 }
 function spawnLevel(L) {
+  if (evIs(10)) { if (L === 1) { addShooter(); addShooter(); } return; }
+  if (evIs(4)) { if (L === 1) { addShooter(); addShooter(); } return; }
   if (L === 1) { addShooter(0); addShooter(1); } else if (st.shooters.length < 6) addShooter(st.shooters.length);
-  if (L === 2) for (let i = 0; i < 4; i++) addMine(i);
-  if (L === 3) { addPatrol(0); addPatrol(1); addDog(); }
+  if (L === 2) { for (let i = 0; i < 4; i++) addMine(i); if (evIs(6)) { addPatrol(); addPatrol(); } }
+  if (L === 3) { if (!evIs(6)) { addPatrol(0); addPatrol(1); } addDog(); }
   if (L === 4) addLight(0);
   if (L >= 5) {
     if (st.patrols.length < 4) addPatrol(st.patrols.length);
@@ -1799,13 +1962,16 @@ function updateEnemies(dt, safe, inv, stunned) {
   if (!stunned) st.clock += dt;
   for (const m of st.mines) {
     m.grace = Math.max(0, m.grace - dt);
+    if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && m.grace <= 0 && Math.hypot(c.x - m.x, c.y - m.y) < 16) { ev11KillCpu(c); m.dead = true; }
     if (!inv && m.grace <= 0 && Math.hypot(px - m.x, py - m.y) < 16) { if (st.speedT > 0) unlockAch("anata_no_mune"); endGame("地雷を踏んだ！", "mine", true); return true; }
   }
+  if (st.mines.some(m => m.dead)) st.mines = st.mines.filter(m => !m.dead);
   for (const p of st.patrols) {
     p.grace = Math.max(0, p.grace - dt);
-    if (p.grace > 0 || stunned) continue;
+    if (p.grace > 0 || (stunned && !evIs(6))) continue;
     p.y += p.vy * dt;
     if (p.y < F.y0 || p.y > F.y1) { p.vy = -p.vy; p.y = Math.max(F.y0, Math.min(F.y1, p.y)); }
+    if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && Math.hypot(c.x - p.x, c.y - p.y) < 22) ev11KillCpu(c);
     if (!inv && Math.hypot(px - p.x, py - p.y) < 22) { endGame(altGuard ? "見回りの大江裕に見つかった！" : "見回りの兵士に見つかった！", "caught", true); return true; }
   }
   for (const d of st.dogs) {
@@ -1815,12 +1981,13 @@ function updateEnemies(dt, safe, inv, stunned) {
     if (d.mode === "idle") {
       d.x += d.vx * dt; if (d.x < 200 || d.x > W - 200) d.vx = -d.vx;
       if (!safe && !inv && d.t > 0.8 && Math.hypot(px - d.x, py - d.y) < 300) {
-        d.mode = "wind"; d.t = 0; const dx = px - d.x, dy = py - d.y, l = Math.hypot(dx, dy) || 1; d.ux = dx / l; d.uy = dy / l; sound(200, 0.15);
+        d.mode = "wind"; d.t = 0; const _tgt = evNearestEntity(d.x, d.y); const dx = _tgt.x - d.x, dy = _tgt.y - d.y, l = Math.hypot(dx, dy) || 1; d.ux = dx / l; d.uy = dy / l; sound(200, 0.15);
       }
     } else if (d.mode === "wind") { if (d.t > 0.5) { d.mode = "dash"; d.t = 0; } }
     else if (d.mode === "dash") { d.x += d.ux * 420 * dt; d.y += d.uy * 420 * dt; if (d.t > 0.7) { d.mode = "rest"; d.t = 0; } }
     else if (d.t > 1.0) { d.mode = "idle"; d.t = 0; }
     d.x = Math.max(120, Math.min(W - 120, d.x)); d.y = Math.max(F.y0, Math.min(F.y1, d.y));
+    if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && Math.hypot(c.x - d.x, c.y - d.y) < 18) ev11KillCpu(c);
     if (!safe && !inv && Math.hypot(px - d.x, py - d.y) < 18) { endGame("軍用犬に噛まれた！", "caught", true); return true; }
   }
   for (const L of st.lights) {
@@ -1840,6 +2007,7 @@ function updateEnemies(dt, safe, inv, stunned) {
       if (L.t <= 0) {
         L.state = "boom"; L.t = 0.55; st.fxFlash = Math.max(st.fxFlash, 0.25); playExplosion();
         if (!safe && !inv && Math.hypot(px - L.tx, py - L.ty) < L.r) { endGame("ミサイルで吹き飛ばされた！", "mine", true); return true; }
+        if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && Math.hypot(c.x - L.tx, c.y - L.ty) < L.r) ev11KillCpu(c);
       }
     } else if (L.state === "boom" && L.t <= 0) {
       L.state = "wait"; L.t = Math.max(2.0, 4.2 - 0.25 * st.level) + Math.random() * 1.4;
@@ -1864,8 +2032,12 @@ function drawDog(d) {
 function start() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   closeRankModal();
+  if (titleView === "single" || titleView === "root") ev = null;
+  if (ev) gameMode = ev.base;
   startBgmByChoice(true);
-  if (keyO && keyY) { playerSkin = "s"; altGuard = true; }
+  if (ev && typeof ev.char === "string") { playerSkin = ev.char; altGuard = false; }
+  else if (ev && Array.isArray(ev.char)) { playerSkin = ev.char.includes(selectedSkin) ? selectedSkin : ev.char[0]; altGuard = false; }
+  else if (keyO && keyY) { playerSkin = "s"; altGuard = true; }
   else if (keyO) { playerSkin = "o"; altGuard = false; unlockAch("oe_shawshank"); }
   else { playerSkin = (selectedSkin === "s" && !isSecretSkinUnlocked()) ? "boy" : selectedSkin; altGuard = false; }
   st = {
@@ -1875,10 +2047,56 @@ function start() {
   };
   st.soldiers = [addChaser()]; st.shooters = []; st.bullets = []; st.mines = []; st.patrols = []; st.dogs = []; st.lights = []; st.clock = 0; st.detect = 0;
   for (let L = 1; L <= startLevel; L++) spawnLevel(L);
+  evSetupStart();
+}
+function evSetupStart() {
+  st.evId = ev ? ev.id : null;
+  st.evCpus = [];
+  st.ev10Timer = 0; st.ev10Step = 0;
+  st.ev9Step = 0;
+  if (!ev) return;
+  if (evIs(9)) {
+    st.laps = 20; st.level = 5;
+    for (let L = 2; L <= 5; L++) spawnLevel(L);
+  }
+  if (evIs(3)) addLight();
+  if (evIs(7)) {
+    st.soldiers = [addChaser(), addChaser()];
+    st.mines = []; st.shooters = []; st.dogs = []; st.lights = [];
+    for (let i = 0; i < 6; i++) addMine();
+    for (let i = 0; i < 6; i++) addShooter();
+    for (let i = 0; i < 2; i++) addDog();
+    addLight();
+  }
+  if (evIs(11)) {
+    const skin = playerSkin;
+    for (let i = 0; i < 10; i++) {
+      st.evCpus.push({
+        name: "ライバル" + (i + 1), skin,
+        x: LX[0] + 30 + (i % 5) * 40, y: F.y0 + 40 + Math.floor(i / 5) * 90,
+        face: 1, walk: Math.random() * 6, moving: true, alive: true,
+        target: 1, sp: 180 + Math.random() * 90, laps: 0, seed: Math.random() * 100
+      });
+    }
+  }
+}
+function ev9Prune() {
+  const r = st.laps;
+  if (r === 15 && st.ev9Step < 1) { st.ev9Step = 1; st.lights = []; st.msg = "ミサイルが消えた！"; }
+  else if (r === 10 && st.ev9Step < 2) { st.ev9Step = 2; st.dogs = []; st.patrols = st.patrols.slice(0, 2); }
+  else if (r === 5 && st.ev9Step < 3) { st.ev9Step = 3; st.mines = []; st.shooters = st.shooters.slice(0, 2); st.patrols = []; }
 }
 function beat() {
   if (Math.abs(st.x - LX[st.target]) < ZONE) {
+    if (evIs(9)) {
+      st.laps--; st.target ^= 1; st.miss = 0; st.msg = "OK!"; st.flash = 0.25; sound(880, 0.12);
+      st.level = Math.max(1, Math.ceil(st.laps / 5));
+      ev9Prune();
+      if (st.laps <= 0) win();
+      return;
+    }
     st.laps++; st.lapInLevel++; st.target ^= 1; st.miss = 0; st.msg = "OK!"; st.flash = 0.25; sound(880, 0.12);
+    if (evIs(4) && st.laps % 2 === 0 && st.shooters.length < 8) addShooter();
     if (gameMode !== "endless" && st.laps >= 15 && !st.fastBgm) { st.fastBgm = true; st.nearGoalT = 3.5; setBgmRate(1.2); }
     if (st.lapInLevel >= LAPS_PER_LEVEL) { st.level++; st.lapInLevel = 0; spawnLevel(st.level); st.msg = "レベル " + st.level + "！" + (NEW[st.level] ? " 新手:" + NEW[st.level] : ""); setTimeout(() => sound(1320, 0.25), 150); }
   } else {
@@ -1958,7 +2176,7 @@ addEventListener("keydown", e => {
   const rankOpen = document.getElementById("rank-modal").classList.contains("open");
   const achOpen = document.getElementById("ach-modal").classList.contains("open");
   if (e.key === "Escape" && achOpen && achTab === "equip" && isTypingInInput(e)) { e.target.blur(); return; }
-  if (e.key === "Escape") { if (rankOpen) closeRankModal(); if (achOpen) closeAchModal(); if (setOpen) closeSetModal(); return; }
+  if (e.key === "Escape") { if (rankOpen) closeRankModal(); if (achOpen) closeAchModal(); if (setOpen) closeSetModal(); if (rankOpen || achOpen || setOpen) return; }
   if ((achOpen || setOpen || rankOpen) && isTypingInInput(e)) { if (e.key === "Enter" && !e.isComposing && e.target.blur) e.target.blur(); return; }
   if (e.key === " " && keyO && !e.repeat && !setOpen && achOpen && achTab === "equip") { e.preventDefault(); setFavOe(); return; }
   if (k === "g" && st.mode !== "play" && st.mode !== "ready" && !rankOpen && !achOpen) { toggleSetModal(); return; }
@@ -1981,7 +2199,7 @@ addEventListener("keydown", e => {
     }
     if (achOpen && (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d")) {
       e.preventDefault();
-      const order = ["single", "vs", "equip"], dirn = (k === "arrowleft" || k === "a") ? -1 : 1;
+      const order = ["single", "vs", "event", "equip"], dirn = (k === "arrowleft" || k === "a") ? -1 : 1;
       setAchTab(order[(order.indexOf(achTab) + dirn + order.length) % order.length]);
       sound(560, 0.04);
       return;
@@ -2008,7 +2226,7 @@ addEventListener("keydown", e => {
       if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") { e.preventDefault(); rootCursor = (rootCursor + 1) % 4; sound(520, 0.04); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        if (rootCursor === 0) { titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        if (rootCursor === 0) { titleView = "game"; gameCursor = 0; sound(660, 0.06); }
         else if (rootCursor === 1) { openOnlineEntryModal(); }
         else if (rootCursor === 2) { openAchModal(); }
         else if (rootCursor === 3) { openSetModal(); }
@@ -2016,7 +2234,51 @@ addEventListener("keydown", e => {
       }
       return;
     }
-    if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
+    if (titleView === "game") {
+      if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
+      if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") { e.preventDefault(); gameCursor = (gameCursor + 2) % 3; sound(520, 0.04); return; }
+      if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") { e.preventDefault(); gameCursor = (gameCursor + 1) % 3; sound(520, 0.04); return; }
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (gameCursor === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        else if (gameCursor === 1) { titleView = "event"; evCursor = 0; evScroll = 0; sound(660, 0.06); }
+        else { titleView = "root"; sound(440, 0.05); }
+        return;
+      }
+      return;
+    }
+    if (titleView === "event") {
+      if (k === "escape") { titleView = "game"; sound(440, 0.05); return; }
+      if (k === "arrowleft" || k === "a") { e.preventDefault(); evCursor = (evCursor + EVENTS.length - 1) % EVENTS.length; evScroll = Math.max(0, Math.min(EVENTS.length - 5, evCursor - 2)); sound(520, 0.04); return; }
+      if (k === "arrowright" || k === "d") { e.preventDefault(); evCursor = (evCursor + 1) % EVENTS.length; evScroll = Math.max(0, Math.min(EVENTS.length - 5, evCursor - 2)); sound(520, 0.04); return; }
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        const e2 = EVENTS[evCursor];
+        if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
+        ev = e2;
+        if (e2.char === null || Array.isArray(e2.char)) { titleView = "eventChar"; evCharCursor = 0; sound(660, 0.06); }
+        else { selectedSkin = e2.char; start(); }
+        return;
+      }
+      return;
+    }
+    if (titleView === "eventChar") {
+      if (k === "escape") { titleView = "event"; ev = null; sound(440, 0.05); return; }
+      if (k === "arrowup" || k === "w") { e.preventDefault(); evCharCursor = (evCharCursor + 3) % 4; sound(520, 0.04); return; }
+      if (k === "arrowdown" || k === "s") { e.preventDefault(); evCharCursor = (evCharCursor + 1) % 4; sound(520, 0.04); return; }
+      if (evCharCursor === 0 && (k === "arrowleft" || k === "a")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + av.length - 1) % av.length]; sound(660, 0.05); return; }
+      if (evCharCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + 1) % av.length]; sound(660, 0.05); return; }
+      if (evCharCursor === 1 && (k === "arrowleft" || k === "a")) { e.preventDefault(); bgmSetChoice(-1); sound(660, 0.05); return; }
+      if (evCharCursor === 1 && (k === "arrowright" || k === "d")) { e.preventDefault(); bgmSetChoice(1); sound(660, 0.05); return; }
+      if (e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        if (evCharCursor === 2) start();
+        else if (evCharCursor === 3) { titleView = "event"; ev = null; sound(440, 0.05); }
+        return;
+      }
+      return;
+    }
+    if (k === "escape") { titleView = "game"; sound(440, 0.05); return; }
     if (k === "arrowup" || k === "w") { e.preventDefault(); const upMap = { 0: 3, 1: 0, 5: 1, 2: 5, 3: 2, 4: 2 }; titleCursor = upMap[titleCursor] !== undefined ? upMap[titleCursor] : 2; sound(520, 0.04); return; }
     if (k === "arrowdown" || k === "s") { e.preventDefault(); const downMap = { 0: 1, 1: 5, 5: 2, 2: 3, 3: 0, 4: 0 }; titleCursor = downMap[titleCursor] !== undefined ? downMap[titleCursor] : 2; sound(520, 0.04); return; }
     if (titleCursor === 0 && (k === "arrowleft" || k === "a")) { e.preventDefault(); setMode(MODE_LIST[(MODE_LIST.indexOf(gameMode) + 2) % 3]); sound(660, 0.05); return; }
@@ -2042,7 +2304,7 @@ addEventListener("keydown", e => {
       e.preventDefault();
       if (titleCursor === 0 || titleCursor === 1 || titleCursor === 2 || titleCursor === 5) start();
       else if (titleCursor === 3) openRankModal(gameMode);
-      else if (titleCursor === 4) { titleView = "root"; sound(440, 0.05); }
+      else if (titleCursor === 4) { titleView = "game"; gameCursor = 0; sound(440, 0.05); }
       return;
     }
   }
@@ -2112,13 +2374,59 @@ cv.addEventListener("pointerdown", e => {
     for (const rb of ROOT_MENU_RECTS) {
       if (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
         rootCursor = rb.idx;
-        if (rb.idx === 0) { titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        if (rb.idx === 0) { titleView = "game"; gameCursor = 0; sound(660, 0.06); }
         else if (rb.idx === 1) openOnlineEntryModal();
         else if (rb.idx === 2) openAchModal();
         else if (rb.idx === 3) openSetModal();
         return;
       }
     }
+    return;
+  }
+  if (titleView === "game") {
+    for (const rb of GAME_MENU_RECTS) {
+      if (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
+        gameCursor = rb.idx;
+        if (rb.idx === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
+        else if (rb.idx === 1) { titleView = "event"; evCursor = 0; evScroll = 0; sound(660, 0.06); }
+        else { titleView = "root"; sound(440, 0.05); }
+        return;
+      }
+    }
+    return;
+  }
+  if (titleView === "event") {
+    const bw = 200, bh = 110, gap = 24;
+    for (let i = 0; i < 5; i++) {
+      const idx = evScroll + i; if (idx >= EVENTS.length) break;
+      const x = 60 + i * (bw + gap), y = 140;
+      if (mx >= x && mx <= x + bw && my >= y && my <= y + bh) {
+        if (evCursor === idx) {
+          const e2 = EVENTS[idx];
+          if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
+          ev = e2;
+          if (e2.char === null || Array.isArray(e2.char)) { titleView = "eventChar"; evCharCursor = 0; sound(660, 0.06); }
+          else { selectedSkin = e2.char; start(); }
+        } else { evCursor = idx; sound(520, 0.04); }
+        return;
+      }
+    }
+    return;
+  }
+  if (titleView === "eventChar") {
+    for (const sb of TITLE_MENU_RECTS.skins) {
+      if (mx >= sb.x && mx <= sb.x + sb.w && my >= sb.y && my <= sb.y + sb.h) {
+        evCharCursor = 0;
+        if (!evCharOptions().includes(sb.s)) { sound(220, 0.08); return; }
+        selectedSkin = sb.s; sound(660, 0.05); return;
+      }
+    }
+    for (const key of ["prev", "name", "next"]) {
+      const bb = TITLE_MENU_RECTS.bgm[key];
+      if (mx >= bb.x && mx <= bb.x + bb.w && my >= bb.y && my <= bb.y + bb.h) { evCharCursor = 1; bgmSetChoice(key === "prev" ? -1 : 1); sound(660, 0.05); return; }
+    }
+    if (mx >= W / 2 - 110 && mx <= W / 2 + 110 && my >= 300 && my <= 336) { evCharCursor = 2; start(); return; }
+    if (mx >= W / 2 + 6 && mx <= W / 2 + 224 && my >= 346 && my <= 378) { evCharCursor = 3; titleView = "event"; ev = null; sound(440, 0.05); return; }
     return;
   }
   for (const b of TITLE_MENU_RECTS.modes) { if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) { titleCursor = 0; setMode(b.m); return; } }
@@ -2139,7 +2447,7 @@ cv.addEventListener("pointerdown", e => {
   for (const it of TITLE_MENU_RECTS.items) {
     if (mx >= it.x && mx <= it.x + it.w && my >= it.y && my <= it.y + it.h) {
       titleCursor = it.idx;
-      if (it.idx === 2) start(); else if (it.idx === 3) openRankModal(gameMode); else if (it.idx === 4) { titleView = "root"; sound(440, 0.05); }
+      if (it.idx === 2) start(); else if (it.idx === 3) openRankModal(gameMode); else if (it.idx === 4) { titleView = "game"; gameCursor = 0; sound(440, 0.05); }
       return;
     }
   }
@@ -2267,11 +2575,27 @@ function update(dt) {
     if (st.speedT > 0) st.speedT = Math.max(0, st.speedT - dt);
     if (st.shieldT > 0) st.shieldT = Math.max(0, st.shieldT - dt);
     if (st.stunT > 0) st.stunT = Math.max(0, st.stunT - dt);
-    const sp = SPEED * (st.speedT > 0 ? 1.6 : 1);
+    const sp = SPEED * (st.speedT > 0 ? 1.6 : 1) * (evIs(1) ? 2 : 1);
     let dx = dir.r - dir.l, dy = dir.d - dir.u;
     const len = Math.hypot(dx, dy) || 1;
     dx = dx / len * sp * dt; dy = dy / len * sp * dt;
-    if (dx || dy) { st.walk += dt * (st.speedT > 0 ? 22 : 14); if (dx) st.face = dx > 0 ? 1 : -1; }
+    if (dx || dy) { st.walk += dt * (st.speedT > 0 ? 22 : 14); if (dx) st.face = evIs(9) ? (dx > 0 ? -1 : 1) : (dx > 0 ? 1 : -1); }
+    if (evIs(10)) {
+      st.ev10Timer = (st.ev10Timer || 0) + dt;
+      if (st.ev10Timer >= 20) {
+        st.ev10Timer -= 20;
+        const cyc = (st.ev10Step || 0) % 6; st.ev10Step = (st.ev10Step || 0) + 1;
+        if (cyc === 0) { addMine(); addMine(); }
+        else if (cyc === 1) addDog();
+        else if (cyc === 2) { addPatrol(); addPatrol(); }
+        else if (cyc === 3) { addMine(); addMine(); }
+        else if (cyc === 4) addLight();
+        else st.soldiers.push(addChaser());
+        if (st.shooters.length < 8) addShooter();
+        st.msg = "敵増援！";
+      }
+    }
+    ev11Update(dt);
     st.x = Math.max(F.x0, Math.min(F.x1, st.x + dx));
     st.y = Math.max(F.y0, Math.min(F.y1, st.y + dy));
     if (gameMode !== "noitem") {
@@ -2290,7 +2614,7 @@ function update(dt) {
     const iv = interval(st.level);
     if (Math.abs(st.x - LX[st.target]) < ZONE || st.t >= iv) {
       st.t = 0; beat();
-      if (st.mode === "play" && gameMode !== "endless" && st.laps >= GOAL) win();
+      if (st.mode === "play" && gameMode !== "endless" && !evIs(9) && st.laps >= evGoal()) win();
     }
   }
 }
@@ -2338,7 +2662,7 @@ function drawPlayer(o) {
       const h = playerSkin === "s" ? 76 : 58, w = h * (img.naturalWidth / img.naturalHeight);
       const bob = opt.moving ? Math.abs(Math.sin(opt.walk || 0)) * 4 : 0;
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 14, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
+      g.save(); g.translate(x, y - bob); if (opt.face < 0) g.scale(-1, 1); if (evIs(9)) g.scale(1, -1); g.drawImage(img, -w / 2, -h, w, h); g.restore();
     } else {
       let styled = opt;
       if (playerSkin === "girl") styled = Object.assign({}, opt, { skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214", stripe: "#fff" });
@@ -2514,6 +2838,13 @@ function draw() {
   });
   for (const m of (st.mines || [])) {
     if (m.grace > 0 && Math.floor(m.grace * 10) % 2) continue;
+    if (evIs(8)) {
+      g.save(); g.translate(m.x, m.y + 10); g.scale(0.45, 0.45);
+      drawChar(0, 0, { walk: 0, moving: false, face: 1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+      g.restore();
+      if (Math.hypot(st.x - m.x, st.y - m.y) < 110 && Math.floor(performance.now() / 150) % 2) { g.fillStyle = "#f22"; g.fillRect(m.x - 2, m.y + 13, 4, 4); }
+      continue;
+    }
     g.fillStyle = "#5a4a38"; g.beginPath(); g.ellipse(m.x, m.y + 18, 12, 6, 0, 0, 7); g.fill();
     g.fillStyle = "#333"; g.beginPath(); g.ellipse(m.x, m.y + 16, 8, 4, 0, 0, 7); g.fill();
     if (Math.hypot(st.x - m.x, st.y - m.y) < 110 && Math.floor(performance.now() / 150) % 2) { g.fillStyle = "#f22"; g.fillRect(m.x - 2, m.y + 13, 4, 4); }
@@ -2528,12 +2859,21 @@ function draw() {
       g.strokeStyle = blink ? "#fff" : "#f33"; g.beginPath(); g.moveTo(L.tx - 12, L.ty + 14); g.lineTo(L.tx + 12, L.ty + 14); g.moveTo(L.tx, L.ty + 2); g.lineTo(L.tx, L.ty + 26); g.stroke();
       g.restore();
       const ang = Math.atan2(L.ty - L.sy, L.tx - L.sx);
+      if (evIs(8)) {
+        g.save(); g.translate(L.x, L.y); g.rotate(ang); g.scale(0.5, 0.5);
+        drawChar(0, 0, { walk: 0, moving: false, face: 1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+        g.restore();
+      } else if (evIs(12) && evImgFack.complete && evImgFack.naturalWidth > 0) {
+        const fh = 44, fw = fh * (evImgFack.naturalWidth / evImgFack.naturalHeight);
+        g.save(); g.translate(L.x, L.y); g.rotate(ang); g.drawImage(evImgFack, -fw / 2, -fh / 2, fw, fh); g.restore();
+      } else {
       g.save(); g.translate(L.x, L.y); g.rotate(ang);
       g.fillStyle = blink ? "#ffea4a" : "#ff7a1f"; g.beginPath(); g.moveTo(-22, 0); g.lineTo(-42 - Math.random() * 12, -5); g.lineTo(-42 - Math.random() * 12, 5); g.closePath(); g.fill();
       g.fillStyle = "#d9d9d9"; g.fillRect(-20, -6, 30, 12);
       g.fillStyle = "#e02020"; g.beginPath(); g.moveTo(10, -6); g.lineTo(24, 0); g.lineTo(10, 6); g.closePath(); g.fill();
       g.fillStyle = "#666"; g.beginPath(); g.moveTo(-18, -6); g.lineTo(-26, -13); g.lineTo(-10, -6); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-18, 6); g.lineTo(-26, 13); g.lineTo(-10, 6); g.closePath(); g.fill();
       g.restore();
+      }
     } else if (L.state === "boom") {
       const bt = 0.55 - Math.max(0, L.t), a = Math.max(0, L.t / 0.55), r = L.r * (0.65 + (bt / 0.55) * 0.65);
       const gr = g.createRadialGradient(L.tx, L.ty, 8, L.tx, L.ty, r);
@@ -2545,6 +2885,22 @@ function draw() {
   drawItems();
   drawPlayer({ walk: st.walk, moving: dir.l || dir.r || dir.u || dir.d, face: st.face,
     body: "#e8553b", dark: "#b23a22", pants: "#3b4a5a", boots: "#f2f2f2", skin: "#f0c9a0", hat: "#2a2018", hatDark: "#1a140e", stripe: "#fff" });
+  for (const c of (st.evCpus || [])) {
+    if (!c.alive) continue;
+    const cimg = playerSkin === "s" ? altImgS : (playerSkin === "o" ? altImgO : null);
+    g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(c.x, c.y + 19, 14, 4, 0, 0, 7); g.fill();
+    if (cimg && cimg.complete && cimg.naturalWidth > 0) {
+      const h = playerSkin === "s" ? 76 : 58, w = h * (cimg.naturalWidth / cimg.naturalHeight);
+      g.save(); g.translate(c.x, c.y + 18); if (c.face < 0) g.scale(-1, 1); g.drawImage(cimg, -w / 2, -h, w, h); g.restore();
+    } else {
+      let styled = { walk: c.walk, moving: true, face: c.face, body: "#e8553b", dark: "#b23a22", pants: "#3b4a5a", boots: "#f2f2f2", skin: "#f0c9a0", hat: "#2a2018", hatDark: "#1a140e", stripe: "#fff" };
+      if (playerSkin === "girl") styled = Object.assign({}, styled, { skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214", stripe: "#fff" });
+      else if (playerSkin === "leader") styled = Object.assign({}, styled, { skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null });
+      else if (playerSkin === "announcer") styled = Object.assign({}, styled, { skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+      drawChar(c.x, c.y + 18, styled);
+    }
+    g.fillStyle = "#fff"; g.font = "bold 11px monospace"; g.textAlign = "center"; g.fillText(c.name, c.x, c.y - 52);
+  }
   if (st.mode === "play" && st.detect > 0.02) {
     g.fillStyle = "#222"; g.fillRect(st.x - 20, st.y - 70, 40, 6);
     g.fillStyle = st.detect > 0.45 ? "#f33" : "#fc0"; g.fillRect(st.x - 20, st.y - 70, 40 * Math.min(1, st.detect / 0.7), 6);
@@ -2552,33 +2908,66 @@ function draw() {
   for (const o of (st.soldiers || [])) {
     if (o.grace > 0 && Math.floor(o.grace * 10) % 2) continue;
     if (stunBlinkOff) continue;
-    if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
-      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight), bob = (o.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 90)) * 4 : 0;
+    const sFace = (st.x > o.x ? 1 : -1) * (evIs(9) ? -1 : 1);
+    const sBob = (o.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 90)) * 4 : 0;
+    if (evIs(12)) {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(o.x, o.y + 19, 14, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(o.x, o.y + 18 - bob); if (st.x < o.x) g.scale(-1, 1); g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
+      if (!evDrawImg(plateCharImgs.young, o.x, o.y + 18 - sBob, 58, sFace)) drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: sFace, body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
+    } else if (evIs(3)) {
+      drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: sFace, skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null });
+    } else if (evIs(8)) {
+      drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: sFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+    } else if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
+      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(o.x, o.y + 19, 14, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(o.x, o.y + 18 - sBob); if (sFace < 0) g.scale(-1, 1); g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
     } else {
-      drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: st.x > o.x ? 1 : -1, body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
+      drawChar(o.x, o.y + 18, { walk: performance.now() / 90, moving: o.grace <= 0 && st.stunT <= 0, face: sFace, body: "#6b7a3f", dark: "#4a5628", pants: "#4a5628", boots: "#1c1c1c", skin: "#f0c9a0", hat: "#55612f", hatDark: "#3a4420", peak: true });
     }
     if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", o.x, o.y - 34); }
   }
   for (const p of (st.patrols || [])) {
     if (p.grace > 0 && Math.floor(p.grace * 10) % 2) continue;
     if (stunBlinkOff) continue;
-    if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
-      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight), bob = (p.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 100)) * 4 : 0;
+    const pFace = p.vy > 0 ? 1 : -1;
+    const pBob = (p.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 100)) * 4 : 0;
+    if (evIs(12)) {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
-      g.save(); g.translate(p.x, p.y + 18 - bob); if (p.vy < 0) g.scale(-1, 1); g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
+      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); if (!evDrawImg(evImgFlower, 0, 0, 58, pFace)) drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true }); g.restore(); }
+      else if (!evDrawImg(evImgFlower, p.x, p.y + 18 - pBob, 58, pFace)) drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+    } else if (evIs(8)) {
+      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null }); g.restore(); }
+      else drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
+    } else if (evIs(9)) {
+      g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true }); g.restore();
+    } else if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
+      const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(p.x, p.y + 18 - pBob); if (p.vy < 0) g.scale(-1, 1); g.drawImage(guardImg, -w / 2, -h, w, h); g.restore();
     } else {
-      drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: p.vy > 0 ? 1 : -1, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
+      drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
     }
-    if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", p.x, p.y - 34); }
+    if (st.stunT > 0 && !evIs(6)) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", p.x, p.y - 34); }
   }
-  for (const d of (st.dogs || [])) { if (d.grace > 0 && Math.floor(d.grace * 10) % 2) continue; if (stunBlinkOff) continue; drawDog(d); }
+  for (const d of (st.dogs || [])) {
+    if (d.grace > 0 && Math.floor(d.grace * 10) % 2) continue; if (stunBlinkOff) continue;
+    if (evIs(8)) { drawChar(d.x, d.y + 18, { walk: performance.now() / 100, moving: true, face: d.vx >= 0 ? 1 : -1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null }); continue; }
+    if (evIs(12)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(d.x, d.y + 19, 14, 4, 0, 0, 7); g.fill(); if (!evDrawImg(evImgDog, d.x, d.y + 18, 50, d.vx >= 0 ? 1 : -1)) drawDog(d); continue; }
+    if (evIs(9)) { d.vx = -d.vx; d.ux = -d.ux; drawDog(d); d.vx = -d.vx; d.ux = -d.ux; continue; }
+    drawDog(d);
+  }
   for (const h of (st.shooters || [])) {
     if (stunBlinkOff) continue;
     const px = st.x - h.x, py = (st.y - 12) - (h.y - 20), l = Math.hypot(px, py) || 1, ux = px / l, uy = py / l;
     if (h.aim) { g.strokeStyle = "rgba(255,40,40,.65)"; g.lineWidth = 1.5; g.setLineDash([6, 6]); g.beginPath(); g.moveTo(h.x, h.y - 20); g.lineTo(h.aim.x, h.aim.y); g.stroke(); g.setLineDash([]); }
-    drawChar(h.x, h.y + 14, { walk: 0, moving: false, face: px > 0 ? 1 : -1, body: "#566676", dark: "#3a4654", pants: "#3a4654", boots: "#111", skin: "#f0c9a0", hat: "#3a4650", hatDark: "#26303a" });
+    const shFace = px > 0 ? 1 : -1;
+    const shStyle = (evIs(3) || evIs(8)) ? { walk: 0, moving: false, face: shFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null } : { walk: 0, moving: false, face: shFace, body: "#566676", dark: "#3a4654", pants: "#3a4654", boots: "#111", skin: "#f0c9a0", hat: "#3a4650", hatDark: "#26303a" };
+    if (evIs(12)) {
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(h.x, h.y + 15, 14, 4, 0, 0, 7); g.fill();
+      if (!evDrawImg(evImgBoy, h.x, h.y + 14, 58, shFace)) drawChar(h.x, h.y + 14, shStyle);
+    } else if (evIs(9)) {
+      g.save(); g.translate(h.x, h.y + 14); g.scale(1, -1); drawChar(0, 0, shStyle); g.restore();
+    } else drawChar(h.x, h.y + 14, shStyle);
     g.lineCap = "butt"; g.strokeStyle = "#111"; g.lineWidth = 4; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 24, h.y - 14 + uy * 24); g.stroke();
     g.strokeStyle = "#7a5530"; g.lineWidth = 5; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 4, h.y - 14 + uy * 4); g.stroke();
     g.fillStyle = "#f0c9a0"; g.fillRect(h.x + ux * 10 - 2, h.y - 14 + uy * 10 - 2, 5, 5);
@@ -2591,9 +2980,12 @@ function draw() {
   if (showSingleHud) {
     g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56);
     g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 18px monospace";
-    g.fillText("[" + MODE_LABEL[gameMode] + "] Lv." + st.level + "  回 " + (gameMode === "endless" ? st.laps + "回" : st.laps + "/" + GOAL), 12, 24);
+    const hudTitle = ev ? ev.title : MODE_LABEL[gameMode];
+    const hudLaps = evIs(9) ? ("残り " + st.laps + "回") : evIs(11) ? ("残り " + (1 + (st.evCpus || []).filter(c => c.alive).length) + "人") : (gameMode === "endless" ? st.laps + "回" : st.laps + "/" + evGoal());
+    g.fillText("[" + hudTitle + "] Lv." + st.level + "  回 " + hudLaps, 12, 24);
     g.font = "14px monospace";
-    if (gameMode !== "endless") { const bt = bestTime[gameMode] !== null ? "  最速 " + fmtTime(bestTime[gameMode]) : ""; g.fillText("最高 " + best[gameMode] + bt, 12, 46); }
+    if (ev) { g.fillText("自己ベスト " + evBestStr(ev.id), 12, 46); }
+    else if (gameMode !== "endless") { const bt = bestTime[gameMode] !== null ? "  最速 " + fmtTime(bestTime[gameMode]) : ""; g.fillText("最高 " + best[gameMode] + bt, 12, 46); }
     g.fillStyle = "#222"; g.strokeStyle = gameMode === "noitem" ? "#555" : (st.item ? ITEM_DEF[st.item].color : "#666"); g.lineWidth = 2;
     g.fillRect(W / 2 - 90, 8, 180, 40); g.strokeRect(W / 2 - 90, 8, 180, 40);
     g.textAlign = "center"; g.font = "bold 15px monospace";
@@ -2620,7 +3012,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.10", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v4.0", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -2634,6 +3026,82 @@ function draw() {
       }
       g.fillStyle = "#bbb"; g.font = "13px monospace"; g.fillText("W/A/S/D・矢印キー: 選択　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 18);
       g.textAlign = "right"; g.font = "bold 13px monospace"; g.fillStyle = isMuted ? "#f66" : "#9fe6b8"; g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6);
+      return;
+    }
+    if (titleView === "game") {
+      g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("遊ぶゲームを選んでください", W / 2, 158);
+      for (const rb of GAME_MENU_RECTS) {
+        const focused = gameCursor === rb.idx;
+        g.fillStyle = focused ? (rb.idx === 0 ? "#1f6f3b" : (rb.idx === 1 ? "#2b6cb0" : "#4a5568")) : "#1e2432";
+        g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
+        g.fillRect(rb.x, rb.y, rb.w, rb.h); g.strokeRect(rb.x, rb.y, rb.w, rb.h);
+        g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 22px monospace"; g.fillText((focused ? "▶ " : "") + rb.label, rb.x + rb.w / 2, rb.y + 48);
+        g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "12px monospace"; g.fillText(rb.sub, rb.x + rb.w / 2, rb.y + 78);
+      }
+      g.fillStyle = "#bbb"; g.font = "13px monospace"; g.fillText("W/A/S/D・矢印キー: 選択　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 18);
+      return;
+    }
+    if (titleView === "event") {
+      g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "bold 20px monospace"; g.fillText("イベント脱北", W / 2, 100);
+      const bw = 200, bh = 110, gap = 24;
+      for (let i = 0; i < 5; i++) {
+        const idx = evScroll + i; if (idx >= EVENTS.length) break;
+        const e2 = EVENTS[idx], x = 60 + i * (bw + gap), y = 140, focused = evCursor === idx, locked = evIsLocked(e2);
+        g.fillStyle = locked ? "#161922" : (focused ? "#1f6f3b" : "#1e2432"); g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
+        g.fillRect(x, y, bw, bh); g.strokeRect(x, y, bw, bh);
+        g.fillStyle = locked ? "#778" : (focused ? "#ffe04a" : "#9aa8c7"); g.font = "bold 18px monospace"; g.fillText(EV_NUM[idx], x + bw / 2, y + 32);
+        g.fillStyle = locked ? "#778" : (focused ? "#fff" : "#ddd"); g.font = "bold 14px monospace";
+        const tt = locked ? "???" : e2.title;
+        if (tt.length > 8) { g.fillText(tt.slice(0, 8), x + bw / 2, y + 62); g.fillText(tt.slice(8), x + bw / 2, y + 84); }
+        else g.fillText(tt, x + bw / 2, y + 70);
+      }
+      const sel = EVENTS[evCursor], selLocked = evIsLocked(sel);
+      g.fillStyle = "#1e2432"; g.strokeStyle = "#4eff8a"; g.lineWidth = 2;
+      g.fillRect(60, 280, 1080, 110); g.strokeRect(60, 280, 1080, 110);
+      g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 15px monospace";
+      g.fillText("使用キャラクター：" + (selLocked ? "???" : evCharLabel(sel)) + "　自己ベスト：" + (selLocked ? "---" : evBestStr(sel.id)), 80, 306);
+      g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
+      const lines = selLocked ? ["ヒント：通常モードをクリアすると...!?"] : sel.desc;
+      lines.forEach((ln, li) => { g.fillText(ln, 80, 332 + li * 20); });
+      g.textAlign = "center"; g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("A/D・←→: ステージ選択　Space/Enter: 決定　Esc: もどる　クリックでも操作できます", W / 2, H - 14);
+      return;
+    }
+    if (titleView === "eventChar") {
+      const e2 = ev;
+      g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
+      g.fillText(e2 ? ("イベント " + EV_NUM[e2.id - 1] + "「" + e2.title + "」") : "イベント脱北", W / 2, 134);
+      g.fillStyle = evCharCursor === 0 ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace"; g.fillText(evCharCursor === 0 ? "▶ キャラ選択 (A/D で切替)" : "キャラ選択", W / 2, 203);
+      for (const sb of TITLE_MENU_RECTS.skins) {
+        const allowed = evCharOptions().includes(sb.s), locked = sb.s === "s" && !isSecretSkinUnlocked(), active = selectedSkin === sb.s && allowed && !locked, focused = evCharCursor === 0 && active;
+        g.fillStyle = (!allowed || locked) ? "#161922" : (active ? "#2b6cb0" : "#252c3d"); g.strokeStyle = (!allowed || locked) ? "#444" : (focused ? "#ffe04a" : (active ? "#63b3ed" : "#556")); g.lineWidth = focused ? 3 : 2;
+        g.fillRect(sb.x, sb.y, sb.w, sb.h); g.strokeRect(sb.x, sb.y, sb.w, sb.h);
+        if (!allowed || locked) { g.fillStyle = "#778"; g.font = "bold 12px monospace"; g.fillText(locked ? "🔒 ？？？" : "—", sb.x + sb.w / 2, sb.y + 19); }
+        else { g.fillStyle = active ? "#fff" : "#ccc"; g.font = "bold 13px monospace"; g.fillText(SKIN_LABEL[sb.s], sb.x + sb.w / 2, sb.y + 19); }
+      }
+      {
+        const bm = TITLE_MENU_RECTS.bgm, bf = evCharCursor === 1;
+        g.textAlign = "center";
+        g.fillStyle = bf ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace";
+        g.fillText(bf ? "▶ BGM選択 (A/D で切替)" : "BGM選択", W / 2, 257);
+        for (const key of ["prev", "next"]) {
+          const bb = bm[key];
+          g.fillStyle = "#252c3d"; g.strokeStyle = bf ? "#ffe04a" : "#556"; g.lineWidth = bf ? 3 : 2;
+          g.fillRect(bb.x, bb.y, bb.w, bb.h); g.strokeRect(bb.x, bb.y, bb.w, bb.h);
+          g.fillStyle = "#ddd"; g.font = "bold 16px monospace"; g.fillText(key === "prev" ? "◀" : "▶", bb.x + bb.w / 2, bb.y + 20);
+        }
+        g.fillStyle = "#2b6cb0"; g.strokeStyle = bf ? "#ffe04a" : "#63b3ed"; g.lineWidth = bf ? 3 : 2;
+        g.fillRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h); g.strokeRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h);
+        g.fillStyle = "#fff"; g.font = "bold 14px monospace";
+        g.fillText("♪ " + ((bgmMenuList().find(x => x.id === bgmValidChoice()) || { name: "" }).name), bm.name.x + bm.name.w / 2, bm.name.y + 19);
+      }
+      const startFoc = evCharCursor === 2, backFoc = evCharCursor === 3;
+      g.fillStyle = startFoc ? "#1f6f3b" : "#1e2432"; g.strokeStyle = startFoc ? "#4eff8a" : "#556"; g.lineWidth = startFoc ? 3 : 1.5;
+      g.fillRect(W / 2 - 110, 300, 220, 36); g.strokeRect(W / 2 - 110, 300, 220, 36);
+      g.fillStyle = startFoc ? "#fff" : "#ddd"; g.font = "bold 17px monospace"; g.fillText((startFoc ? "▶ " : "") + "スタート", W / 2, 323);
+      g.fillStyle = backFoc ? "#3a455e" : "#1e2432"; g.strokeStyle = backFoc ? "#4eff8a" : "#556"; g.lineWidth = backFoc ? 3 : 1.5;
+      g.fillRect(W / 2 + 6, 346, 218, 32); g.strokeRect(W / 2 + 6, 346, 218, 32);
+      g.fillStyle = backFoc ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((backFoc ? "▶ " : "") + "← もどる", W / 2 + 115, 365);
+      g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("W/S・A/D: 項目移動/切替　Space/Enter: 決定　O+Spaceで大江裕　マウスクリックでも操作できます", W / 2, H - 14);
       return;
     }
     g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "13px monospace";
@@ -2698,11 +3166,16 @@ function draw() {
     if (et >= 0.85) {
       g.save(); g.globalAlpha = Math.min(1, (et - 0.85) / 0.3);
       g.fillStyle = "#fff"; g.font = "bold 20px monospace"; g.fillText(st.msg, W / 2, 168); g.fillStyle = "#ccc"; g.font = "16px monospace";
-      if (gameMode === "endless") {
+      if (evIs(10)) {
+        g.fillText("生存タイム: " + fmtTime(st.elapsed), W / 2, 202);
+        if (st.newRank > 0) { g.fillStyle = "#ffd84a"; g.font = "bold 18px monospace"; g.fillText("🎉 ランキング " + st.newRank + " 位にランクイン！", W / 2, 232); }
+      } else if (gameMode === "endless") {
         g.fillText("記録: " + st.laps + " 回 / タイム " + fmtTime(st.elapsed) + " (最高 " + best.endless + " 回)", W / 2, 202);
         if (st.newRank > 0) { g.fillStyle = "#ffd84a"; g.font = "bold 18px monospace"; g.fillText("🎉 ランキング " + st.newRank + " 位にランクイン！", W / 2, 232); }
+      } else if (evIs(11)) {
+        g.fillText("残り " + (1 + (st.evCpus || []).filter(c => c.alive).length) + "人 / タイム " + fmtTime(st.elapsed), W / 2, 202);
       } else {
-        g.fillText("脱北まで あと " + (GOAL - st.laps) + " 回 (" + st.laps + " / " + GOAL + ") / タイム " + fmtTime(st.elapsed), W / 2, 202);
+        g.fillText(evIs(9) ? ("残り " + st.laps + " 回 / タイム " + fmtTime(st.elapsed)) : ("脱北まで あと " + (evGoal() - st.laps) + " 回 (" + st.laps + " / " + evGoal() + ") / タイム " + fmtTime(st.elapsed)), W / 2, 202);
         if (st.newRank > 0) { g.fillStyle = "#ffd84a"; g.font = "bold 18px monospace"; g.fillText("📌 ランキング " + st.newRank + " 位に記録！(粛清枠)", W / 2, 232); }
       }
       for (const b of END_MENU_RECTS) {
@@ -2719,15 +3192,15 @@ function draw() {
   if (st.mode === "clear") {
     g.fillStyle = "rgba(255,255,230,.94)"; g.fillRect(0, 0, W, H);
     g.textAlign = "center"; g.fillStyle = "#157a2a"; g.font = "bold 60px monospace"; g.fillText("脱北成功！", W / 2, 126);
-    g.fillStyle = "#222"; g.font = "bold 20px monospace"; g.fillText("[" + MODE_LABEL[gameMode] + "] 境界を越え、自由を手にした", W / 2, 164);
+    g.fillStyle = "#222"; g.font = "bold 20px monospace"; g.fillText("[" + (ev ? ev.title : MODE_LABEL[gameMode]) + "] 境界を越え、自由を手にした", W / 2, 164);
     g.fillStyle = "#157a2a"; g.font = "bold 26px monospace"; g.fillText("クリアタイム: " + fmtTime(st.elapsed), W / 2, 202);
     if (st.newRank > 0) { g.fillStyle = "#d97706"; g.font = "bold 18px monospace"; g.fillText("🏆 ランキング " + st.newRank + " 位にランクイン！", W / 2, 232); }
     let unlockY = 256;
     if (st.justUnlockedSecret) { g.fillStyle = "#b91c1c"; g.font = "bold 18px monospace"; g.fillText("✨ 隠しキャラクター「とりしゅー」を解放した！", W / 2, unlockY); unlockY += 22; }
     if (st.justUnlockedPlateVar) { g.fillStyle = "#7b2ff7"; g.font = "bold 18px monospace"; g.fillText("名札のカラーバリエーションが増えた！", W / 2, unlockY); unlockY += 22; }
     g.fillStyle = "#444"; g.font = "15px monospace";
-    const btTxt = bestTime[gameMode] !== null ? "最速記録: " + fmtTime(bestTime[gameMode]) : "";
-    g.fillText(st.laps + " 回で到達　" + btTxt, W / 2, (st.justUnlockedSecret || st.justUnlockedPlateVar) ? unlockY : 260);
+    const btTxt = ev ? ("自己ベスト: " + evBestStr(ev.id)) : (bestTime[gameMode] !== null ? "最速記録: " + fmtTime(bestTime[gameMode]) : "");
+    g.fillText(evIs(5) ? ("3種の神器を全て発動！　" + btTxt) : (st.laps + " 回で到達　" + btTxt), W / 2, (st.justUnlockedSecret || st.justUnlockedPlateVar) ? unlockY : 260);
     for (const b of END_MENU_RECTS) {
       const focused = endCursor === b.idx;
       g.fillStyle = focused ? "#157a2a" : "#252c3d"; g.strokeStyle = focused ? "#ffe04a" : "#778"; g.lineWidth = focused ? 3 : 1.5;
@@ -3213,6 +3686,26 @@ function olCreateRoom() {
     errEl.textContent = "エラー: " + (err && err.type ? err.type : err);
   });
 }
+// v3.10.1: 接続中の参加を中止する。閉じるを押しても Peer/接続が残り、
+// 後から開いて join を送ってしまうのが、同じ人が2人入る原因だった。
+// すでにロビーに入っている(OL.active)場合は何もしない。
+function olCancelPendingJoin() {
+  if (OL.active) { OL._joining = false; return; }
+  if (!OL._joining && !OL.peer && !OL.hostConn) return;
+  OL._joining = false;
+  OL._joinSeq = (OL._joinSeq || 0) + 1;
+  const p = OL.peer, c = OL.hostConn;
+  OL.peer = null; OL.hostConn = null;
+  try { if (c) c.close(); } catch (e) {}
+  try { if (p) p.destroy(); } catch (e) {}
+  const errEl = document.getElementById("ol-err");
+  if (errEl) errEl.textContent = "";
+}
+// モーダルを閉じる(ユーザー操作): 表示を隠すだけでなく、接続中の参加も中止する。
+function olCloseEntryModalAndCancel() {
+  closeOnlineEntryModal();
+  olCancelPendingJoin();
+}
 function olJoinRoom() {
   ensureAudio();
   OL.lastStateN = -1; OL.lastInput = null; OL.rtt = 0;
@@ -3224,17 +3717,27 @@ function olJoinRoom() {
   const name = getVsName();
   const code = (document.getElementById("ol-code-input").value || "").trim().toUpperCase();
   if (!code) { errEl.textContent = "部屋コードを入力してください。"; return; }
+  // v3.10.1: 前回の接続試行が残っていたら先に中止する。2回目の参加で
+  // 古い Peer が後から開いて join を送り、同じ人が2人になるのを防ぐ。
+  olCancelPendingJoin();
   OL.myName = name;
   OL.roomCode = code;
   OL.isHost = false;
   errEl.textContent = "接続中...";
+  OL._joining = true;
+  OL._joinSeq = (OL._joinSeq || 0) + 1;
+  const joinSeq = OL._joinSeq;
   const peer = new Peer();
   OL.peer = peer;
   peer.on("open", id => {
+    // 古い試行の Peer が遅れて開いても、join を送らない。
+    if (joinSeq !== OL._joinSeq || OL.peer !== peer) { try { peer.destroy(); } catch (e) {} return; }
     OL.myId = id;
     const conn = peer.connect(olPeerIdFromCode(code), { reliable: false, serialization: "raw" });
     OL.hostConn = conn;
     conn.on("open", () => {
+      if (joinSeq !== OL._joinSeq || OL.hostConn !== conn) { try { conn.close(); } catch (e) {} return; }
+      OL._joining = false;
       OL.active = true;
       OL.phase = "lobby";
       OL.lobbyCursor = 0;
@@ -3256,6 +3759,8 @@ function olJoinRoom() {
     });
   });
   peer.on("error", err => {
+    if (joinSeq !== OL._joinSeq) return;
+    OL._joining = false;
     errEl.textContent = "接続失敗: " + (err && err.type ? err.type : err);
   });
 }
@@ -3479,6 +3984,9 @@ function olMergeBullets(list) {
 // ゲスト側: 毎フレームの補間（なめらか表示）と自分のキャラの先行移動（入力の遅れを感じさせない）
 function olGuestStep(dt) {
   if (OL.phase === "result") OL.resultCutinT = (OL.resultCutinT || 0) + dt;
+  // v3.10.1: 向きが変わった時刻を記録する。操作直後の補正で使う。
+  const _dirKey = "" + dir.l + dir.r + dir.u + dir.d;
+  if (OL._myDirKey !== _dirKey) { OL._myDirKey = _dirKey; OL._myDirChangeAt = performance.now(); }
   // v3.10: 死亡演出タイマーは凍結フラグに頼らず進める。状態パケットが
   // 届かなくても、死亡通知だけで演出が進む。ホストの権威ある値が
   // 届けばそこで上書きされる。2.2秒で演出を終え墓表示にする。
@@ -3512,13 +4020,21 @@ function olGuestStep(dt) {
       // v3.8: ホスト位置は往復分だけ古い。自分の速度で RTT 分だけ
       // 先読みした目標へ、ゆっくり補正する。急な引き戻しをしない。
       // 状態が古いときは予測を信じて補正しない。
+      // v3.10.1: 操作直後はホストがまだ古い向きで動いている。新しい向きで
+      // RTT 分先読みすると、ホストの行き過ぎた位置へ引き戻されて
+      // わずかにロールバックする。向きが変わってから RTT が経つまでは
+      // 先読みせず補正も弱め、小さいズレはホストが自然に追いつくのを待つ。
       if (stateFresh) {
-        const lead = Math.max(0, Math.min(0.4, rtt));
+        const dirAge = OL._myDirChangeAt ? (now - OL._myDirChangeAt) / 1000 : 99;
+        const justChanged = dirAge < rtt;
+        const lead = justChanged ? 0 : Math.max(0, Math.min(0.4, rtt));
         const tx = o.ax + vx * lead, ty = o.ay + vy * lead;
         const ex = tx - o.x, ey = ty - o.y, em = Math.hypot(ex, ey);
         if (em > 320) { o.x = tx; o.y = ty; }
         else if (em > 0.5) {
-          const k2 = 1 - Math.exp(-dt * (em > 120 ? 9 : 5.5));
+          let rate = em > 120 ? 9 : (em > 40 ? 5.5 : 2);
+          if (justChanged) rate = Math.min(rate, 1.5);
+          const k2 = 1 - Math.exp(-dt * rate);
           o.x += ex * k2; o.y += ey * k2;
         }
       }
@@ -3595,10 +4111,10 @@ function olHandleGuestMsg(msg) {
     OL.olMode = msg.mode || "survival";
     if (Array.isArray(msg.cpuSlots)) OL.cpuSlots = msg.cpuSlots.slice(0, 4);
     OL.players = msg.players.map(x => Object.assign(olMakePlayerObj(x.id, x.name, x.skin), x));
-    if (OL.phase !== "lobby" && OL.phase !== "quit_notice") {
-      OL.phase = "lobby";
-      OL.quitConfirmOpen = false;
-    }
+    // v3.10.1: ロビー通知が来たら必ずロビーへ。従来は quit_notice 中だと
+    // ロビー通知を無視してしまい、通知画面から抜け出せなかった。
+    OL.phase = "lobby";
+    OL.quitConfirmOpen = false;
   } else if (msg.t === "mode_select") {
     OL.phase = "mode_select";
     OL.olMode = msg.mode || OL.olMode;
@@ -3653,7 +4169,10 @@ function olHandleGuestMsg(msg) {
     OL.lastStateAt = _nowMs;
     OL.lastStateAge = (msg.st ? Date.now() - msg.st : 0);
     const prevPhase = OL.phase;
-    OL.phase = msg.phase;
+    // v3.10.1: 状態パケットの phase=quit_notice は反映しない。ホストが
+    // quit_notice にいる間の定期送信が、ロビーに戻ったゲストを何度も
+    // 通知画面へ引き戻す原因だった。quit_notice は専用メッセージでのみ遷移する。
+    if (msg.phase !== "quit_notice") OL.phase = msg.phase;
     OL.cd = msg.cd;
     OL.elapsed = msg.elapsed;
     OL.level = msg.level;
@@ -4034,14 +4553,13 @@ function olHandleVote(p, v) {
       OL.phase = "lobby";
       olBroadcast({ t: "quit_notice", msg: noticeMsg });
     } else {
-      OL.phase = "quit_notice";
+      // v3.10.1: ゲストがやめてもホストを quit_notice に置かない。
+      // 従来はホストが quit_notice のまま状態送信(4Hz)で phase=quit_notice を
+      // 送り続け、ロビーに戻ったゲストが何度も通知画面へ引き戻される
+      // 無限ループになっていた。全員を即ロビー(キャラ選択)へ戻す。
+      OL.phase = "lobby";
       OL.quitNoticeMsg = noticeMsg;
-      OL.conns.forEach((c, cid) => {
-        if (c && c.open) {
-          if (cid === p.id) c.send({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
-          else c.send({ t: "quit_notice", msg: noticeMsg });
-        }
-      });
+      olBroadcast({ t: "lobby", mode: OL.olMode, cpuSlots: OL.cpuSlots, players: OL.players.map(olPublicLobbyPlayer) });
     }
   } else if (v === "rematch") {
     p.vote = "rematch";
@@ -4057,6 +4575,9 @@ function olHandleVote(p, v) {
 // 敵だけ止まって見えた直後にリザルトへ跳んでいた。
 function olBroadcastState(dt, force) {
   if (!OL.isHost || !OL.active) return;
+  // v3.10.1: quit_notice 中は状態を送らない。phase=quit_notice の定期送信が
+  // ゲストを通知画面へ引き戻すのを防ぐ。
+  if (OL.phase === "quit_notice") return;
     // 状態ブロードキャスト（対戦中は約25Hz／ロビー等は4Hz）
     // v3.8: 状態は fast（順序なし・再送なし）専用にする。従来は fast が無い/
     // 大きい場合に信頼性あり順序付き路へフォールバックしており、そこで
@@ -5543,7 +6064,7 @@ function olDraw() {
 // オンラインエントリーモーダルのボタンイベント
 document.getElementById("ol-create-btn").addEventListener("click", olCreateRoom);
 document.getElementById("ol-join-btn").addEventListener("click", olJoinRoom);
-document.getElementById("ol-close-btn").addEventListener("click", closeOnlineEntryModal);
+document.getElementById("ol-close-btn").addEventListener("click", olCloseEntryModalAndCancel);
 (function () {
   const inp = document.getElementById("ol-code-input");
   if (!inp) return;
@@ -5562,7 +6083,7 @@ document.getElementById("ol-close-btn").addEventListener("click", closeOnlineEnt
   });
 })();
 document.getElementById("online-entry-modal").addEventListener("click", e => {
-  if (e.target.id === "online-entry-modal") closeOnlineEntryModal();
+  if (e.target.id === "online-entry-modal") olCloseEntryModalAndCancel();
 });
 
 // タイトル画面に「🌐 オンライン対戦 (Oキーではなくクリック/項目)」ボタンを追加（v2.0）
@@ -5572,7 +6093,7 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase();
   const entryOpen = document.getElementById("online-entry-modal").classList.contains("open");
   if (entryOpen) {
-    if (e.key === "Escape") closeOnlineEntryModal();
+    if (e.key === "Escape") olCloseEntryModalAndCancel();
     return;
   }
   if (!OL.active) {
