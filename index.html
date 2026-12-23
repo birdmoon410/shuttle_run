@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.0</title>
+<title>板門店 シャトルラン v4.01</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -174,8 +174,8 @@
     <div class="cr-title">スタッフクレジット</div>
     <div class="cr-row"><span class="cr-role">企画</span><span class="cr-name">日本国憲法</span></div>
     <div class="cr-row"><span class="cr-role">責任</span><span class="cr-name">とりしゅー</span></div>
-    <div class="cr-row"><span class="cr-role">プログラム</span><span class="cr-name">Claude Gemini</span></div>
-    <div class="cr-row"><span class="cr-role">制作・演出</span><span class="cr-name">Claude Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">プログラム</span><span class="cr-name">Muse・Claude・Gemini</span></div>
+    <div class="cr-row"><span class="cr-role">制作・演出</span><span class="cr-name">Muse・Claude・Gemini</span></div>
     <div class="cr-row"><span class="cr-role">偉そうに指示した人</span><span class="cr-name">とりしゅー</span></div>
     <div class="cr-row"><span class="cr-role">写真提供</span><span class="cr-name">とりしゅー</span></div>
     <div class="cr-row"><span class="cr-role">撮影</span><span class="cr-name">木村匠吾 とりしゅーの姉</span></div>
@@ -400,7 +400,7 @@ const ACH_DEFS = [
   { id: "ev7",  category: "event", icon: "💀", title: "命懸けの往復",       desc: "" },
   { id: "ev8",  category: "event", icon: "📢", title: "アナウンサーの逆襲", desc: "" },
   { id: "ev9",  category: "event", icon: "🔄", title: "ンラルトャシ店門板", desc: "" },
-  { id: "ev10", category: "event", icon: "⏱", title: "あやうし！脱北者",   desc: "あやうし！脱北者を1回プレイする" },
+  { id: "ev10", category: "event", icon: "⏱", title: "あやうし！脱北者",   desc: "" },
   { id: "ev11", category: "event", icon: "👥", title: "エスケープイレブン", desc: "" },
   { id: "ev12", category: "event", icon: "🪞", title: "自分がライバル",     desc: "", lockedTitle: "???", lockedDesc: "ヒント：通常モードをクリアすると...!?" }
 ];
@@ -1322,6 +1322,24 @@ function evCharOptions() {
   if (ev && Array.isArray(ev.char)) return ev.char.filter(x => x !== "s" || isSecretSkinUnlocked());
   return SKIN_LIST.filter(x => x !== "o" && (x !== "s" || isSecretSkinUnlocked()));
 }
+// v4.01: イベント選択は [もどる, ①〜⑫, もどる] の14項目 (0と13が「もどる」)
+const EV_COUNT = EVENTS.length + 2;
+function evItemAt(idx) { if (idx <= 0 || idx >= EV_COUNT - 1) return null; return EVENTS[idx - 1]; }
+function evScrollFor(cur) { return Math.max(0, Math.min(EV_COUNT - 5, cur - 2)); }
+// v4.01: イベント用キャラ選択画面へ (選択肢に無いキャラが選ばれていたら先頭に正規化)
+function evEnterChar() {
+  const av = evCharOptions();
+  if (!av.includes(selectedSkin)) selectedSkin = av[0];
+  titleView = "eventChar"; evCharCursor = 0; sound(660, 0.06);
+}
+// v4.01: イベント用キャラ選択カードの配置 (選べるキャラだけを詰めて並べる)
+function evCharCardRects() {
+  const av = evCharOptions(), n = av.length, cw = 150, ch = 110, gap = 20;
+  const x0 = (W - (n * cw + (n - 1) * gap)) / 2;
+  return av.map((s2, i) => ({ s: s2, x: x0 + i * (cw + gap), y: 168, w: cw, h: ch }));
+}
+const EVCHAR_START_RECT = { x: W / 2 - 110, y: 300, w: 220, h: 36 };
+const EVCHAR_BACK_RECT = { x: W / 2 - 110, y: 346, w: 220, h: 32 };
 
 function fmtTime(sec) {
   const m = Math.floor(sec / 60);
@@ -1523,6 +1541,7 @@ const BGM_TRACKS = [
   { id: "senka", name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 },
   { id: "orchestra", name: "orchestral mission", src: "orchestral_mission.mp3", vol: 0.028 },
   { id: "tengoku", name: "天国と地獄", src: "天国と地獄.mp3", vol: 0.055 },
+  { id: "gassen", name: "合戦の時", src: "合戦の時.mp3", vol: 0.049 },
   { id: "soviet", name: "ソ連国歌", src: "secret2.mp3", vol: 0.022, secret: true, ach: "soviet_song" } // 隠し曲: U,S,S,Rで解禁
 ];
 const BGM_POOL_N = 6; // ランダム/マルチ抽選の対象は隠し曲を除いた先頭6曲
@@ -1631,6 +1650,7 @@ function resumeBgmAfterRevive() {
   }
   const targetRate = (bgmRate > 1.0 ? bgmRate : 1.0) * 1.2;
   if (typeof OL !== "undefined" && OL.active) { if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx || 0); }
+  else if (typeof ev !== "undefined" && ev) startBgmIdx(BGM_TRACKS.findIndex(t => t.id === "gassen"));
   else startBgmByChoice(false); // 復活後は同じ曲を続ける
   setBgmRate(targetRate);
 }
@@ -1700,7 +1720,7 @@ function addShooter() {
   const top = st.shooters.filter(h => h.y < H / 2).length, bot = st.shooters.length - top;
   const up = top === bot ? Math.random() < 0.5 : top < bot;
   const [x] = randPos(200, W - 200, 0, 0, x => st.shooters.every(h => (h.y < H / 2) !== up || Math.abs(h.x - x) > 260));
-  st.shooters.push({ x, y: up ? 128 : H - 18, t: -st.shooters.length * 0.7, aim: null, flash: 0 });
+  st.shooters.push({ x, y: (evIs(10) || evIs(11)) ? (up ? SURV_BOX.y0 + 10 : SURV_BOX.y1 - 10) : (up ? 128 : H - 18), t: -st.shooters.length * 0.7, aim: null, flash: 0 });
 }
 function spawnItem() {
   if (gameMode === "noitem" || st.items.length >= 2) return;
@@ -1734,7 +1754,7 @@ function useItem() {
     st.msg = "💨 閃光炸裂！敵を足止め＆弾消去！";
     sound(1400, 0.12); setTimeout(() => sound(180, 0.35), 80);
   }
-  if (st.speedT > 0 && st.shieldT > 0 && st.stunT > 0) unlockAch("nissy");
+  if (!ev && st.speedT > 0 && st.shieldT > 0 && st.stunT > 0) unlockAch("nissy");
   // v4.0 ev5: 3種のアイテムを全て発動したら即クリア
   if (evIs(5) && st.usedItemTypes && st.usedItemTypes.speed && st.usedItemTypes.shield && st.usedItemTypes.flash) win();
 }
@@ -1751,10 +1771,10 @@ function win() {
   }
   achState.clearCount = (achState.clearCount || 0) + 1;
   if (!achState.clearedSkins) achState.clearedSkins = {};
-  if (SKIN_LIST.includes(playerSkin)) achState.clearedSkins[playerSkin] = true;
+  if (!ev && SKIN_LIST.includes(playerSkin)) achState.clearedSkins[playerSkin] = true;
   saveAch();
   unlockAch("first_clear");
-  unlockAch("staff_credit");
+  if (!ev) unlockAch("staff_credit");
   const wasGoldmUnlocked = isGoldmPlateUnlocked();
   const wasRainbowUnlocked = isRainbowPlateUnlocked();
   if (!achState.unlockedPlates) achState.unlockedPlates = {};
@@ -1774,14 +1794,14 @@ function win() {
     achState.unlockedPlates[NORMAL_CLEAR_PLATE_ID] = true;
     saveAch();
   }
-  if (playerSkin === "leader") unlockAch("leader_clear");
-  if (playerSkin === "o" && st.revived) unlockAch("oe_abayo");
-  if (SKIN_LIST.every(s => achState.clearedSkins[s])) unlockAch("all_5_clear");
+  if (!ev && playerSkin === "leader") unlockAch("leader_clear");
+  if (!ev && playerSkin === "o" && st.revived) unlockAch("oe_abayo");
+  if (!ev && SKIN_LIST.every(s => achState.clearedSkins[s])) unlockAch("all_5_clear");
   if (achState.clearCount >= 10) unlockAch("clear_10");
   if (achState.clearCount >= 30) unlockAch("starting_over");
-  if (st.usedItemTypes && st.usedItemTypes.speed && !st.usedItemTypes.shield && !st.usedItemTypes.flash) unlockAch("speed_star");
+  if (!ev && st.usedItemTypes && st.usedItemTypes.speed && !st.usedItemTypes.shield && !st.usedItemTypes.flash) unlockAch("speed_star");
   st.justUnlockedSecret = (!wasUnlocked && gameMode === "normal");
-  st.justUnlockedPlateVar = ((!wasGoldmUnlocked && gameMode === "normal") || (!wasRainbowUnlocked && gameMode === "noitem"));
+  st.justUnlockedPlateVar = !ev && (((!wasGoldmUnlocked && gameMode === "normal") || (!wasRainbowUnlocked && gameMode === "noitem")));
   st.msg = "";
   sound(1320, 0.3); setTimeout(() => sound(1760, 0.4), 250);
 }
@@ -1815,13 +1835,13 @@ function endGame(m, type, solo) {
   }
   stopBgm();
   if (m && m.includes("大江裕")) {
-    unlockAch("oe_recital");
+    if (!ev) unlockAch("oe_recital");
     const ca = document.getElementById("caught-audio");
     if (ca) { ca.currentTime = 0; ca.volume = 0.15; ca.muted = isMuted; ca.play().catch(err => console.warn("first_song 再生失敗:", err)); }
   }
-  if (m && m.includes("軍用犬")) unlockAch("dog_bite");
-  if (type === "mine" || type === "shot") unlockAch("mine_blast");
-  if (type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
+  if (!ev && m && m.includes("軍用犬")) unlockAch("dog_bite");
+  if (!ev && (type === "mine" || type === "shot")) unlockAch("mine_blast");
+  if (!ev && type === "tired" && st.laps === 0) unlockAch("fusei_kakurei");
   if (gameMode === "normal" && !ev && st.laps === 19) unlockAch("mikan");
   if (gameMode === "endless" && !ev && st.laps >= 20) unlockAch("endless_15");
   if (gameMode === "endless" && !ev && st.laps >= 50) unlockAch("endless_100");
@@ -1873,14 +1893,17 @@ function ev11KillCpu(c) {
 }
 function ev11Update(dt) {
   if (!evIs(11)) return;
+  // v4.01 ev11: CPUはアリーナ内を自由にうろつく (ライン往復ではない)
   for (const c of (st.evCpus || [])) {
     if (!c.alive) continue;
-    const tx = LX[c.target];
-    const dx = tx - c.x;
+    if (c.tx == null) {
+      c.tx = SURV_BOX.x0 + 40 + Math.random() * (SURV_BOX.x1 - SURV_BOX.x0 - 80);
+      c.ty = SURV_BOX.y0 + 30 + Math.random() * (SURV_BOX.y1 - SURV_BOX.y0 - 60);
+    }
+    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy) || 1;
     const step = c.sp * dt;
-    if (Math.abs(dx) <= step) { c.x = tx; c.target ^= 1; c.laps++; }
-    else c.x += Math.sign(dx) * step;
-    c.y = Math.max(F.y0, Math.min(F.y1, c.y + Math.sin((st.elapsed + c.seed) * 0.8) * 30 * dt));
+    if (d <= step) { c.x = c.tx; c.y = c.ty; c.tx = null; c.ty = null; }
+    else { c.x += dx / d * step; c.y += dy / d * step; }
     c.face = dx > 0 ? 1 : -1;
     c.walk += dt * 14; c.moving = true;
   }
@@ -1893,7 +1916,7 @@ function moveSoldiers(dt) {
     o.grace = Math.max(0, o.grace - dt);
     if (stunned) continue;
     const tgt = evNearestEntity(o.x, o.y);
-    const sp = o.grace > 0 ? 0 : Math.min(200, 95 + 8 * st.level);
+    const sp = o.grace > 0 ? 0 : Math.min(200, 95 + 8 * st.level) * (evIs(1) ? 1.5 : 1);
     const dx = tgt.x - o.x, dy = tgt.y - o.y, d = Math.hypot(dx, dy) || 1;
     o.x = Math.max(110, Math.min(W - 110, o.x + dx / d * sp * dt));
     o.y = Math.max(F.y0, Math.min(F.y1, o.y + dy / d * sp * dt));
@@ -1906,12 +1929,12 @@ function moveSoldiers(dt) {
   const cd = Math.max(1.3, 2.8 - 0.15 * st.level);
   for (const h of st.shooters) {
     h.flash = Math.max(0, h.flash - dt);
-    if ((safe && !evIs(7)) || stunned) { h.aim = null; if (h.t > 0) h.t = 0; continue; }
+    if ((safe && !evIs(7) && !evIs(4)) || stunned) { h.aim = null; if (h.t > 0) h.t = 0; continue; }
     h.t += dt;
     if (!h.aim && h.t >= cd - 0.6 && h.t < cd) { const at = evNearestEntity(h.x, h.y); h.aim = { x: at.x, y: at.y - 12 }; }
     if (h.t >= cd) {
       const a = h.aim || { x: st.x, y: st.y - 12 }, ex = a.x - h.x, ey = a.y - (h.y - 20), l = Math.hypot(ex, ey) || 1;
-      st.bullets.push({ x: h.x, y: h.y - 20, vx: ex / l * 250, vy: ey / l * 250 });
+      st.bullets.push({ x: h.x, y: h.y - 20, vx: ex / l * 250 * (evIs(1) ? 1.5 : 1), vy: ey / l * 250 * (evIs(1) ? 1.5 : 1) });
       h.t = 0; h.aim = null; h.flash = 0.12; sound(150, 0.08);
     }
   }
@@ -1934,11 +1957,11 @@ function addMine() {
 }
 function addPatrol() {
   const [x, y] = randPos(260, W - 260, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 160 && st.patrols.every(p => Math.abs(x - p.x) > 150));
-  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * (evIs(6) ? 220 : 110), grace: 1.5 });
+  st.patrols.push({ x, y, vy: (Math.random() < 0.5 ? 1 : -1) * (evIs(6) ? 220 : 110) * (evIs(1) ? 1.5 : 1), grace: 1.5 });
 }
 function addDog() {
   const [x, y] = randPos(250, W - 250, F.y0, F.y1, (x, y) => Math.hypot(x - st.x, y - st.y) > 350);
-  st.dogs.push({ x, y, vx: (Math.random() < 0.5 ? 1 : -1) * 70, mode: "idle", t: 0, ux: 1, uy: 0, grace: 1.5 });
+  st.dogs.push({ x, y, vx: (Math.random() < 0.5 ? 1 : -1) * 70 * (evIs(1) ? 1.5 : 1), mode: "idle", t: 0, ux: 1, uy: 0, grace: 1.5 });
 }
 function addLight() {
   st.lights.push({ state: "wait", t: 0.5 + Math.random() * 1.2, tx: 0, ty: 0, x: 0, y: 0, sx: 0, sy: 0, r: 95, grace: 1.5 });
@@ -1946,12 +1969,12 @@ function addLight() {
 function spawnLevel(L) {
   if (evIs(10)) { if (L === 1) { addShooter(); addShooter(); } return; }
   if (evIs(4)) { if (L === 1) { addShooter(); addShooter(); } return; }
-  if (L === 1) { addShooter(0); addShooter(1); } else if (st.shooters.length < 6) addShooter(st.shooters.length);
-  if (L === 2) { for (let i = 0; i < 4; i++) addMine(i); if (evIs(6)) { addPatrol(); addPatrol(); } }
-  if (L === 3) { if (!evIs(6)) { addPatrol(0); addPatrol(1); } addDog(); }
+  if (L === 1) { addShooter(0); addShooter(1); if (evIs(6)) { addPatrol(); addPatrol(); } } else if (st.shooters.length < 6) addShooter(st.shooters.length);
+  if (L === 2) { for (let i = 0; i < 4; i++) addMine(i); }
+  if (L === 3) { if (!evIs(6)) { addPatrol(0); addPatrol(1); } else { addPatrol(); } addDog(); }
   if (L === 4) addLight(0);
   if (L >= 5) {
-    if (st.patrols.length < 4) addPatrol(st.patrols.length);
+    if (!evIs(6) && st.patrols.length < 4) addPatrol(st.patrols.length);
     if (st.lights.length < 2) addLight(1);
     if (st.mines.length < (gameMode === "endless" ? 12 : 8)) addMine(st.mines.length);
     if (gameMode === "endless" && L >= 7 && st.dogs.length < 2) addDog();
@@ -1963,7 +1986,7 @@ function updateEnemies(dt, safe, inv, stunned) {
   for (const m of st.mines) {
     m.grace = Math.max(0, m.grace - dt);
     if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && m.grace <= 0 && Math.hypot(c.x - m.x, c.y - m.y) < 16) { ev11KillCpu(c); m.dead = true; }
-    if (!inv && m.grace <= 0 && Math.hypot(px - m.x, py - m.y) < 16) { if (st.speedT > 0) unlockAch("anata_no_mune"); endGame("地雷を踏んだ！", "mine", true); return true; }
+    if (!inv && m.grace <= 0 && Math.hypot(px - m.x, py - m.y) < 16) { if (!ev && st.speedT > 0) unlockAch("anata_no_mune"); endGame("地雷を踏んだ！", "mine", true); return true; }
   }
   if (st.mines.some(m => m.dead)) st.mines = st.mines.filter(m => !m.dead);
   for (const p of st.patrols) {
@@ -1976,6 +1999,7 @@ function updateEnemies(dt, safe, inv, stunned) {
   }
   for (const d of st.dogs) {
     d.grace = Math.max(0, d.grace - dt);
+    d.redGlow = false;
     if (d.grace > 0 || stunned) continue;
     d.t += dt;
     if (d.mode === "idle") {
@@ -1984,8 +2008,9 @@ function updateEnemies(dt, safe, inv, stunned) {
         d.mode = "wind"; d.t = 0; const _tgt = evNearestEntity(d.x, d.y); const dx = _tgt.x - d.x, dy = _tgt.y - d.y, l = Math.hypot(dx, dy) || 1; d.ux = dx / l; d.uy = dy / l; sound(200, 0.15);
       }
     } else if (d.mode === "wind") { if (d.t > 0.5) { d.mode = "dash"; d.t = 0; } }
-    else if (d.mode === "dash") { d.x += d.ux * 420 * dt; d.y += d.uy * 420 * dt; if (d.t > 0.7) { d.mode = "rest"; d.t = 0; } }
+    else if (d.mode === "dash") { d.x += d.ux * 420 * (evIs(1) ? 1.5 : 1) * dt; d.y += d.uy * 420 * (evIs(1) ? 1.5 : 1) * dt; if (d.t > 0.7) { d.mode = "rest"; d.t = 0; } }
     else if (d.t > 1.0) { d.mode = "idle"; d.t = 0; }
+    if (evIs(8) && d.mode === "wind") d.redGlow = true;
     d.x = Math.max(120, Math.min(W - 120, d.x)); d.y = Math.max(F.y0, Math.min(F.y1, d.y));
     if (evIs(11)) for (const c of (st.evCpus || [])) if (c.alive && Math.hypot(c.x - d.x, c.y - d.y) < 18) ev11KillCpu(c);
     if (!safe && !inv && Math.hypot(px - d.x, py - d.y) < 18) { endGame("軍用犬に噛まれた！", "caught", true); return true; }
@@ -1999,10 +2024,10 @@ function updateEnemies(dt, safe, inv, stunned) {
         const tx = Math.max(150, Math.min(W - 150, px + (Math.random() - 0.5) * 260));
         const ty = Math.max(F.y0 + 18, Math.min(F.y1 - 18, py + (Math.random() - 0.5) * 140));
         L.tx = tx; L.ty = ty; L.sx = tx + (Math.random() < 0.5 ? -260 : 260); L.sy = -120;
-        L.x = L.sx; L.y = L.sy; L.state = "fly"; L.t = 1.4; sound(520, 0.14);
+        L.x = L.sx; L.y = L.sy; L.state = "fly"; L.dur = 1.4 / (evIs(1) ? 1.5 : 1); L.t = L.dur; sound(520, 0.14);
       }
     } else if (L.state === "fly") {
-      const k = 1 - Math.max(0, L.t) / 1.4;
+      const k = 1 - Math.max(0, L.t) / (L.dur || 1.4);
       L.x = L.sx + (L.tx - L.sx) * k; L.y = L.sy + (L.ty - L.sy) * k;
       if (L.t <= 0) {
         L.state = "boom"; L.t = 0.55; st.fxFlash = Math.max(st.fxFlash, 0.25); playExplosion();
@@ -2016,10 +2041,11 @@ function updateEnemies(dt, safe, inv, stunned) {
   st.detect = 0;
   return false;
 }
-function drawDog(d) {
+function drawDog(d, flip) {
   const f = d.mode === "dash" ? (d.ux >= 0 ? 1 : -1) : (d.vx >= 0 ? 1 : -1), x = d.x, y = d.y + 18, hot = d.mode === "wind" || d.mode === "dash";
   const sw = Math.sin(performance.now() / (d.mode === "dash" ? 40 : 160)) * (d.mode === "rest" || d.mode === "wind" || st.stunT > 0 ? 0 : 4);
   g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 18, 4, 0, 0, 7); g.fill();
+  if (flip) { g.save(); g.translate(x, y); g.scale(1, -1); g.translate(-x, -y); }
   g.fillStyle = "#2f2218"; g.fillRect(x - 12 + sw, y - 9, 4, 9); g.fillRect(x - 5 - sw, y - 9, 4, 9); g.fillRect(x + 3 + sw, y - 9, 4, 9); g.fillRect(x + 9 - sw, y - 9, 4, 9);
   g.fillStyle = "#4a3626"; g.fillRect(x - 15, y - 21, 30, 13);
   g.fillRect(f > 0 ? x + 11 : x - 23, y - 29, 12, 11);
@@ -2028,13 +2054,15 @@ function drawDog(d) {
   g.fillStyle = hot ? "#f22" : "#fff"; g.fillRect(f > 0 ? x + 19 : x - 21, y - 26, 3, 3);
   if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", x, y - 40); }
   else if (d.mode === "wind") { g.fillStyle = "#f33"; g.font = "bold 24px monospace"; g.textAlign = "center"; g.fillText("!", x, y - 42); }
+  if (flip) g.restore();
 }
 function start() {
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   closeRankModal();
   if (titleView === "single" || titleView === "root") ev = null;
   if (ev) gameMode = ev.base;
-  startBgmByChoice(true);
+  if (ev) startBgmIdx(BGM_TRACKS.findIndex(t => t.id === "gassen"));
+  else startBgmByChoice(true);
   if (ev && typeof ev.char === "string") { playerSkin = ev.char; altGuard = false; }
   else if (ev && Array.isArray(ev.char)) { playerSkin = ev.char.includes(selectedSkin) ? selectedSkin : ev.char[0]; altGuard = false; }
   else if (keyO && keyY) { playerSkin = "s"; altGuard = true; }
@@ -2046,6 +2074,8 @@ function start() {
     revived: false, reviveT: 0, nearGoalT: 0, fastBgm: false, usedItemThisRun: false, usedItemTypes: {}, jiketsuUsed: false, jiketsuT: 0, jiketsuWillRevive: false
   };
   st.soldiers = [addChaser()]; st.shooters = []; st.bullets = []; st.mines = []; st.patrols = []; st.dogs = []; st.lights = []; st.clock = 0; st.detect = 0;
+  // v4.01 ev10/ev11: アリーナ中央から開始
+  if (evIs(10) || evIs(11)) { st.x = (SURV_BOX.x0 + SURV_BOX.x1) / 2; st.y = (F.y0 + F.y1) / 2; }
   for (let L = 1; L <= startLevel; L++) spawnLevel(L);
   evSetupStart();
 }
@@ -2067,17 +2097,24 @@ function evSetupStart() {
     for (let i = 0; i < 6; i++) addShooter();
     for (let i = 0; i < 2; i++) addDog();
     addLight();
+    // v4.01 ev7: スタート時の敵の沸き時無敵なし
+    for (const o of st.soldiers) o.grace = 0;
+    for (const m of st.mines) m.grace = 0;
+    for (const d of st.dogs) d.grace = 0;
+    for (const L of st.lights) L.grace = 0;
   }
   if (evIs(11)) {
     const skin = playerSkin;
     for (let i = 0; i < 10; i++) {
       st.evCpus.push({
         name: "ライバル" + (i + 1), skin,
-        x: LX[0] + 30 + (i % 5) * 40, y: F.y0 + 40 + Math.floor(i / 5) * 90,
+        x: SURV_BOX.x0 + 60 + (i % 5) * 170, y: SURV_BOX.y0 + 50 + Math.floor(i / 5) * 130,
         face: 1, walk: Math.random() * 6, moving: true, alive: true,
-        target: 1, sp: 180 + Math.random() * 90, laps: 0, seed: Math.random() * 100
+        target: 1, sp: 180 + Math.random() * 90, laps: 0, seed: Math.random() * 100, tx: null, ty: null
       });
     }
+    // v4.01 ev11: アリーナ開始時の敵 (地雷4・上下兵2・犬1)
+    spawnLevel(2); spawnLevel(3);
   }
 }
 function ev9Prune() {
@@ -2241,7 +2278,7 @@ addEventListener("keydown", e => {
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (gameCursor === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
-        else if (gameCursor === 1) { titleView = "event"; evCursor = 0; evScroll = 0; sound(660, 0.06); }
+        else if (gameCursor === 1) { titleView = "event"; evCursor = 1; evScroll = 0; sound(660, 0.06); }
         else { titleView = "root"; sound(440, 0.05); }
         return;
       }
@@ -2249,14 +2286,15 @@ addEventListener("keydown", e => {
     }
     if (titleView === "event") {
       if (k === "escape") { titleView = "game"; sound(440, 0.05); return; }
-      if (k === "arrowleft" || k === "a") { e.preventDefault(); evCursor = (evCursor + EVENTS.length - 1) % EVENTS.length; evScroll = Math.max(0, Math.min(EVENTS.length - 5, evCursor - 2)); sound(520, 0.04); return; }
-      if (k === "arrowright" || k === "d") { e.preventDefault(); evCursor = (evCursor + 1) % EVENTS.length; evScroll = Math.max(0, Math.min(EVENTS.length - 5, evCursor - 2)); sound(520, 0.04); return; }
+      if (k === "arrowleft" || k === "a") { e.preventDefault(); evCursor = (evCursor + EV_COUNT - 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
+      if (k === "arrowright" || k === "d") { e.preventDefault(); evCursor = (evCursor + 1) % EV_COUNT; evScroll = evScrollFor(evCursor); sound(520, 0.04); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        const e2 = EVENTS[evCursor];
+        const e2 = evItemAt(evCursor);
+        if (!e2) { titleView = "game"; sound(440, 0.05); return; }
         if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
         ev = e2;
-        if (e2.char === null || Array.isArray(e2.char)) { titleView = "eventChar"; evCharCursor = 0; sound(660, 0.06); }
+        if (e2.char === null || Array.isArray(e2.char)) { evEnterChar(); }
         else { selectedSkin = e2.char; start(); }
         return;
       }
@@ -2264,16 +2302,14 @@ addEventListener("keydown", e => {
     }
     if (titleView === "eventChar") {
       if (k === "escape") { titleView = "event"; ev = null; sound(440, 0.05); return; }
-      if (k === "arrowup" || k === "w") { e.preventDefault(); evCharCursor = (evCharCursor + 3) % 4; sound(520, 0.04); return; }
-      if (k === "arrowdown" || k === "s") { e.preventDefault(); evCharCursor = (evCharCursor + 1) % 4; sound(520, 0.04); return; }
+      if (k === "arrowup" || k === "w") { e.preventDefault(); evCharCursor = (evCharCursor + 2) % 3; sound(520, 0.04); return; }
+      if (k === "arrowdown" || k === "s") { e.preventDefault(); evCharCursor = (evCharCursor + 1) % 3; sound(520, 0.04); return; }
       if (evCharCursor === 0 && (k === "arrowleft" || k === "a")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + av.length - 1) % av.length]; sound(660, 0.05); return; }
       if (evCharCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + 1) % av.length]; sound(660, 0.05); return; }
-      if (evCharCursor === 1 && (k === "arrowleft" || k === "a")) { e.preventDefault(); bgmSetChoice(-1); sound(660, 0.05); return; }
-      if (evCharCursor === 1 && (k === "arrowright" || k === "d")) { e.preventDefault(); bgmSetChoice(1); sound(660, 0.05); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
-        if (evCharCursor === 2) start();
-        else if (evCharCursor === 3) { titleView = "event"; ev = null; sound(440, 0.05); }
+        if (evCharCursor === 1) start();
+        else if (evCharCursor === 2) { titleView = "event"; ev = null; sound(440, 0.05); }
         return;
       }
       return;
@@ -2388,7 +2424,7 @@ cv.addEventListener("pointerdown", e => {
       if (mx >= rb.x && mx <= rb.x + rb.w && my >= rb.y && my <= rb.y + rb.h) {
         gameCursor = rb.idx;
         if (rb.idx === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
-        else if (rb.idx === 1) { titleView = "event"; evCursor = 0; evScroll = 0; sound(660, 0.06); }
+        else if (rb.idx === 1) { titleView = "event"; evCursor = 1; evScroll = 0; sound(660, 0.06); }
         else { titleView = "root"; sound(440, 0.05); }
         return;
       }
@@ -2398,14 +2434,15 @@ cv.addEventListener("pointerdown", e => {
   if (titleView === "event") {
     const bw = 200, bh = 110, gap = 24;
     for (let i = 0; i < 5; i++) {
-      const idx = evScroll + i; if (idx >= EVENTS.length) break;
+      const idx = evScroll + i; if (idx >= EV_COUNT) break;
       const x = 60 + i * (bw + gap), y = 140;
       if (mx >= x && mx <= x + bw && my >= y && my <= y + bh) {
         if (evCursor === idx) {
-          const e2 = EVENTS[idx];
+          const e2 = evItemAt(idx);
+          if (!e2) { titleView = "game"; sound(440, 0.05); return; }
           if (evIsLocked(e2)) { sound(220, 0.12); flashToast("ヒント：通常モードをクリアすると...!?", 3000); return; }
           ev = e2;
-          if (e2.char === null || Array.isArray(e2.char)) { titleView = "eventChar"; evCharCursor = 0; sound(660, 0.06); }
+          if (e2.char === null || Array.isArray(e2.char)) { evEnterChar(); }
           else { selectedSkin = e2.char; start(); }
         } else { evCursor = idx; sound(520, 0.04); }
         return;
@@ -2414,19 +2451,13 @@ cv.addEventListener("pointerdown", e => {
     return;
   }
   if (titleView === "eventChar") {
-    for (const sb of TITLE_MENU_RECTS.skins) {
-      if (mx >= sb.x && mx <= sb.x + sb.w && my >= sb.y && my <= sb.y + sb.h) {
-        evCharCursor = 0;
-        if (!evCharOptions().includes(sb.s)) { sound(220, 0.08); return; }
-        selectedSkin = sb.s; sound(660, 0.05); return;
+    for (const rc of evCharCardRects()) {
+      if (mx >= rc.x && mx <= rc.x + rc.w && my >= rc.y && my <= rc.y + rc.h) {
+        evCharCursor = 0; selectedSkin = rc.s; sound(660, 0.05); return;
       }
     }
-    for (const key of ["prev", "name", "next"]) {
-      const bb = TITLE_MENU_RECTS.bgm[key];
-      if (mx >= bb.x && mx <= bb.x + bb.w && my >= bb.y && my <= bb.y + bb.h) { evCharCursor = 1; bgmSetChoice(key === "prev" ? -1 : 1); sound(660, 0.05); return; }
-    }
-    if (mx >= W / 2 - 110 && mx <= W / 2 + 110 && my >= 300 && my <= 336) { evCharCursor = 2; start(); return; }
-    if (mx >= W / 2 + 6 && mx <= W / 2 + 224 && my >= 346 && my <= 378) { evCharCursor = 3; titleView = "event"; ev = null; sound(440, 0.05); return; }
+    if (mx >= EVCHAR_START_RECT.x && mx <= EVCHAR_START_RECT.x + EVCHAR_START_RECT.w && my >= EVCHAR_START_RECT.y && my <= EVCHAR_START_RECT.y + EVCHAR_START_RECT.h) { evCharCursor = 1; start(); return; }
+    if (mx >= EVCHAR_BACK_RECT.x && mx <= EVCHAR_BACK_RECT.x + EVCHAR_BACK_RECT.w && my >= EVCHAR_BACK_RECT.y && my <= EVCHAR_BACK_RECT.y + EVCHAR_BACK_RECT.h) { evCharCursor = 2; titleView = "event"; ev = null; sound(440, 0.05); return; }
     return;
   }
   for (const b of TITLE_MENU_RECTS.modes) { if (mx >= b.x && mx <= b.x + b.w && my >= b.y && my <= b.y + b.h) { titleCursor = 0; setMode(b.m); return; } }
@@ -2596,9 +2627,15 @@ function update(dt) {
       }
     }
     ev11Update(dt);
-    st.x = Math.max(F.x0, Math.min(F.x1, st.x + dx));
-    st.y = Math.max(F.y0, Math.min(F.y1, st.y + dy));
-    if (gameMode !== "noitem") {
+    const inArena = evIs(10) || evIs(11);
+    if (inArena) {
+      st.x = Math.max(SURV_BOX.x0 + 16, Math.min(SURV_BOX.x1 - 16, st.x + dx));
+      st.y = Math.max(SURV_BOX.y0 + 16, Math.min(SURV_BOX.y1 - 16, st.y + dy));
+    } else {
+      st.x = Math.max(F.x0, Math.min(F.x1, st.x + dx));
+      st.y = Math.max(F.y0, Math.min(F.y1, st.y + dy));
+    }
+    if (!inArena && gameMode !== "noitem") {
       st.itemTimer -= dt;
       if (st.itemTimer <= 0) { spawnItem(); st.itemTimer = 6.5 + Math.random() * 4; }
       for (let i = st.items.length - 1; i >= 0; i--) {
@@ -2611,17 +2648,19 @@ function update(dt) {
       }
     }
     st.t += dt; moveSoldiers(dt); if (st.mode !== "play") return;
-    const iv = interval(st.level);
-    if (Math.abs(st.x - LX[st.target]) < ZONE || st.t >= iv) {
-      st.t = 0; beat();
-      if (st.mode === "play" && gameMode !== "endless" && !evIs(9) && st.laps >= evGoal()) win();
+    if (!inArena) {
+      const iv = interval(st.level);
+      if (Math.abs(st.x - LX[st.target]) < ZONE || st.t >= iv) {
+        st.t = 0; beat();
+        if (st.mode === "play" && gameMode !== "endless" && !evIs(9) && st.laps >= evGoal()) win();
+      }
     }
   }
 }
 
 function drawChar(x, y, o) {
   const s = Math.sin(o.walk || 0), mv = o.moving ? 1 : 0, f = o.face || 1;
-  g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 13, 4, 0, 0, 7); g.fill();
+  if (!o.noShadow) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 13, 4, 0, 0, 7); g.fill(); }
   const lo = mv ? Math.max(0, s) * 5 : 0, ro = mv ? Math.max(0, -s) * 5 : 0, sx = mv ? s * 3 : 0, as = mv ? s * 6 : 0;
   g.fillStyle = o.pants; g.fillRect(x - 7 + sx, y - 15 - lo, 6, 11); g.fillRect(x + 1 - sx, y - 15 - ro, 6, 11);
   g.fillStyle = o.boots; g.fillRect(x - 8 + sx, y - 5 - lo, 7, 5); g.fillRect(x + 1 - sx, y - 5 - ro, 7, 5);
@@ -2668,7 +2707,12 @@ function drawPlayer(o) {
       if (playerSkin === "girl") styled = Object.assign({}, opt, { skinType: "girl", body: "#ff6699", dark: "#cc3366", pants: "#ff99bb", boots: "#ffffff", hat: "#5a321e", hatDark: "#3e2214", stripe: "#fff" });
       else if (playerSkin === "leader") styled = Object.assign({}, opt, { skinType: "leader", body: "#26282e", dark: "#17181c", pants: "#202226", boots: "#111111", hat: "#181818", hatDark: "#101010", stripe: null });
       else if (playerSkin === "announcer") styled = Object.assign({}, opt, { skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
-      drawChar(x, y, styled);
+      if (evIs(9)) {
+        g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(x, y + 1, 13, 4, 0, 0, 7); g.fill();
+        g.save(); g.translate(x, y); g.scale(1, -1); g.translate(-x, -y);
+        drawChar(x, y, Object.assign({}, styled, { noShadow: true }));
+        g.restore();
+      } else drawChar(x, y, styled);
     }
   };
   if (st.mode === "reviving" && A && A.type === "big_smoke_revive") {
@@ -2702,6 +2746,11 @@ function drawPlayer(o) {
     const pulse = 1 + Math.sin(performance.now() / 80) * 0.06;
     g.strokeStyle = "#ffd84a"; g.lineWidth = 3; g.fillStyle = "rgba(255,216,74,.18)";
     g.beginPath(); g.arc(st.x, st.y - 8, 30 * pulse, 0, 7); g.fill(); g.stroke();
+  }
+  // v4.01 ev11: プレイヤーを緑で縁取り (CPUと見分けるため)
+  if (evIs(11) && (st.mode === "play" || st.mode === "ready")) {
+    g.strokeStyle = "#2ecc40"; g.lineWidth = 3;
+    g.beginPath(); g.arc(st.x, st.y - 8, 34, 0, 7); g.stroke();
   }
 }
 function drawItems() {
@@ -2818,6 +2867,7 @@ function drawFx() {
 }
 function draw() {
   const stunBlinkOff = st.stunT > 0 && st.stunT <= 1 && Math.floor(performance.now() / 80) % 2 === 1;
+  const hideTitleBg = st.mode === "title" && titleView === "game";
   g.fillStyle = "#8f8f88"; g.fillRect(0, 0, W, H);
   g.fillStyle = "rgba(0,0,0,.08)"; for (let i = 0; i < 520; i++) g.fillRect((i * 97) % W, (i * 53) % H, 3, 2);
   g.fillStyle = "#2f6fb5"; g.fillRect(W / 2 - 120, 72, 240, 50); g.fillStyle = "#1d4f86"; g.fillRect(W / 2 - 120, 72, 240, 8);
@@ -2825,17 +2875,24 @@ function draw() {
   g.fillStyle = "#fff"; g.font = "bold 12px monospace"; g.textAlign = "center"; g.fillText("共同警備区域", W / 2, 114);
   g.fillStyle = "#b9b9b3"; g.fillRect(W / 2 - 8, 126, 16, H - 144);
   const meDraw = (typeof OL !== "undefined" && OL && Array.isArray(OL.players)) ? OL.players.find(p => p.id === OL.myId) : null;
-  [0, 1].forEach(i => {
-    const on = meDraw && meDraw.alive && meDraw.target === i;
-    g.fillStyle = on ? "rgba(255,230,0,.38)" : "rgba(255,255,255,.12)"; g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
-    g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
-  });
+  // v4.01 ev10/ev11: 白線の四角アリーナを表示し、ライン往復の表示は出さない
+  if (evIs(10) || evIs(11)) { g.save(); g.strokeStyle = "#ffffff"; g.lineWidth = 6; g.strokeRect(SURV_BOX.x0, SURV_BOX.y0, SURV_BOX.x1 - SURV_BOX.x0, SURV_BOX.y1 - SURV_BOX.y0); g.restore(); }
+  if (!evIs(10) && !evIs(11)) {
+    [0, 1].forEach(i => {
+      const on = meDraw && meDraw.alive && meDraw.target === i;
+      g.fillStyle = on ? "rgba(255,230,0,.38)" : "rgba(255,255,255,.12)"; g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
+      g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
+    });
+  }
   g.fillStyle = "#777"; g.fillRect(W / 2 - 8, 126, 3, H - 144);
-  [0, 1].forEach(i => {
-    const on = st.mode === "play" && st.target === i;
-    g.fillStyle = on ? (st.flash > 0 ? "#fff" : "rgba(255,230,0,.45)") : "rgba(255,255,255,.12)"; g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
-    g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
-  });
+  if (!evIs(10) && !evIs(11)) {
+    [0, 1].forEach(i => {
+      const on = st.mode === "play" && st.target === i;
+      g.fillStyle = on ? (st.flash > 0 ? "#fff" : "rgba(255,230,0,.45)") : "rgba(255,255,255,.12)"; g.fillRect(LX[i] - ZONE, 126, ZONE * 2, H - 144);
+      g.fillStyle = "#fff"; g.fillRect(LX[i] - 3, 126, 6, H - 144);
+    });
+  }
+  if (!hideTitleBg) {
   for (const m of (st.mines || [])) {
     if (m.grace > 0 && Math.floor(m.grace * 10) % 2) continue;
     if (evIs(8)) {
@@ -2851,7 +2908,7 @@ function draw() {
   }
   for (const L of (st.lights || [])) {
     if (L.state === "fly") {
-      const k = 1 - Math.max(0, L.t) / 1.4, blink = Math.floor(performance.now() / (L.t < 0.5 ? 60 : 120)) % 2 === 0;
+      const k = 1 - Math.max(0, L.t) / (L.dur || 1.4), blink = Math.floor(performance.now() / (L.t < 0.5 ? 60 : 120)) % 2 === 0;
       g.save();
       g.fillStyle = blink ? "rgba(255, 40, 40, 0.36)" : "rgba(255, 180, 40, 0.16)"; g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.fill();
       g.strokeStyle = blink ? "#ff3333" : "#ffaa22"; g.lineWidth = blink ? 3.5 : 2; g.beginPath(); g.ellipse(L.tx, L.ty + 14, L.r, L.r * 0.55, 0, 0, 7); g.stroke();
@@ -2933,13 +2990,14 @@ function draw() {
     const pBob = (p.grace <= 0 && st.stunT <= 0) ? Math.abs(Math.sin(performance.now() / 100)) * 4 : 0;
     if (evIs(12)) {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
-      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); if (!evDrawImg(evImgFlower, 0, 0, 58, pFace)) drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true }); g.restore(); }
+      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); if (!evDrawImg(evImgFlower, 0, 0, 58, pFace)) drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true, noShadow: true }); g.restore(); }
       else if (!evDrawImg(evImgFlower, p.x, p.y + 18 - pBob, 58, pFace)) drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true });
     } else if (evIs(8)) {
-      if (evIs(9)) { g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null }); g.restore(); }
+      if (evIs(9)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 13, 4, 0, 0, 7); g.fill(); g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null, noShadow: true }); g.restore(); }
       else drawChar(p.x, p.y + 18, { walk: performance.now() / 100, moving: p.grace <= 0 && st.stunT <= 0, face: pFace, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null });
     } else if (evIs(9)) {
-      g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true }); g.restore();
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 13, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(p.x, p.y + 18); g.scale(1, -1); drawChar(0, 0, { walk: performance.now() / 100, moving: p.grace <= 0, face: pFace, body: "#7a5a3a", dark: "#5a3f26", pants: "#3a2f24", boots: "#111", skin: "#f0c9a0", hat: "#4a3a2a", hatDark: "#33291e", peak: true, noShadow: true }); g.restore();
     } else if (altGuard && guardImg.complete && guardImg.naturalWidth > 0) {
       const h = 58, w = h * (guardImg.naturalWidth / guardImg.naturalHeight);
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(p.x, p.y + 19, 14, 4, 0, 0, 7); g.fill();
@@ -2951,9 +3009,16 @@ function draw() {
   }
   for (const d of (st.dogs || [])) {
     if (d.grace > 0 && Math.floor(d.grace * 10) % 2) continue; if (stunBlinkOff) continue;
-    if (evIs(8)) { drawChar(d.x, d.y + 18, { walk: performance.now() / 100, moving: true, face: d.vx >= 0 ? 1 : -1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null }); continue; }
+    if (evIs(8)) {
+      // v4.01 ev8: 犬(アナウンサー)は横向き。攻撃前(wind)は体が赤く光る
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(d.x, d.y + 19, 13, 4, 0, 0, 7); g.fill();
+      if (d.redGlow) { g.fillStyle = "rgba(255,30,30,.4)"; g.beginPath(); g.arc(d.x, d.y + 2, 34, 0, 7); g.fill(); g.strokeStyle = "#ff2222"; g.lineWidth = 3; g.beginPath(); g.arc(d.x, d.y + 2, 34, 0, 7); g.stroke(); }
+      g.save(); g.translate(d.x, d.y + 18); g.rotate(d.vx >= 0 ? Math.PI / 2 : -Math.PI / 2);
+      drawChar(0, 0, { walk: performance.now() / 100, moving: true, face: 1, skinType: "announcer", body: "#f48fb1", dark: "#d86b91", pants: "#f06292", boots: "#5d4037", hat: "#1f1814", hatDark: "#140f0c", stripe: null, noShadow: true });
+      g.restore(); continue;
+    }
     if (evIs(12)) { g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(d.x, d.y + 19, 14, 4, 0, 0, 7); g.fill(); if (!evDrawImg(evImgDog, d.x, d.y + 18, 50, d.vx >= 0 ? 1 : -1)) drawDog(d); continue; }
-    if (evIs(9)) { d.vx = -d.vx; d.ux = -d.ux; drawDog(d); d.vx = -d.vx; d.ux = -d.ux; continue; }
+    if (evIs(9)) { d.vx = -d.vx; d.ux = -d.ux; drawDog(d, true); d.vx = -d.vx; d.ux = -d.ux; continue; }
     drawDog(d);
   }
   for (const h of (st.shooters || [])) {
@@ -2966,7 +3031,8 @@ function draw() {
       g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(h.x, h.y + 15, 14, 4, 0, 0, 7); g.fill();
       if (!evDrawImg(evImgBoy, h.x, h.y + 14, 58, shFace)) drawChar(h.x, h.y + 14, shStyle);
     } else if (evIs(9)) {
-      g.save(); g.translate(h.x, h.y + 14); g.scale(1, -1); drawChar(0, 0, shStyle); g.restore();
+      g.fillStyle = "rgba(0,0,0,.28)"; g.beginPath(); g.ellipse(h.x, h.y + 15, 13, 4, 0, 0, 7); g.fill();
+      g.save(); g.translate(h.x, h.y + 14); g.scale(1, -1); drawChar(0, 0, Object.assign({}, shStyle, { noShadow: true })); g.restore();
     } else drawChar(h.x, h.y + 14, shStyle);
     g.lineCap = "butt"; g.strokeStyle = "#111"; g.lineWidth = 4; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 24, h.y - 14 + uy * 24); g.stroke();
     g.strokeStyle = "#7a5530"; g.lineWidth = 5; g.beginPath(); g.moveTo(h.x - ux * 6, h.y - 14 - uy * 6); g.lineTo(h.x + ux * 4, h.y - 14 + uy * 4); g.stroke();
@@ -2975,31 +3041,43 @@ function draw() {
     if (st.stunT > 0) { g.fillStyle = "#ff0"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("*", h.x, h.y - 36); }
   }
   for (const b of (st.bullets || [])) { g.fillStyle = "#ff0"; g.strokeStyle = "#a00"; g.lineWidth = 1; g.beginPath(); g.arc(b.x, b.y, 4, 0, 7); g.fill(); g.stroke(); }
+  }
 
-  const showSingleHud = !(st.mode === "title" && titleView === "root");
+  const showSingleHud = !(st.mode === "title" && (titleView === "root" || titleView === "game"));
   if (showSingleHud) {
     g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56);
     g.fillStyle = "#fff"; g.textAlign = "left"; g.font = "bold 18px monospace";
     const hudTitle = ev ? ev.title : MODE_LABEL[gameMode];
-    const hudLaps = evIs(9) ? ("残り " + st.laps + "回") : evIs(11) ? ("残り " + (1 + (st.evCpus || []).filter(c => c.alive).length) + "人") : (gameMode === "endless" ? st.laps + "回" : st.laps + "/" + evGoal());
-    g.fillText("[" + hudTitle + "] Lv." + st.level + "  回 " + hudLaps, 12, 24);
+    const hudLaps = evIs(5) ? (function () { const u = st.usedItemTypes || {}; return "加速" + (u.speed ? "〇" : "") + "　防弾" + (u.shield ? "〇" : "") + "　閃光" + (u.flash ? "〇" : ""); })()
+      : evIs(9) ? ("残り " + st.laps + "回")
+      : evIs(10) ? ("生存 " + fmtTime(st.elapsed))
+      : evIs(11) ? ("残り " + (1 + (st.evCpus || []).filter(c => c.alive).length) + "人")
+      : (gameMode === "endless" ? st.laps + "回" : st.laps + "/" + evGoal());
+    g.fillText("[" + hudTitle + "] Lv." + st.level + ((evIs(5) || evIs(9) || evIs(10) || evIs(11)) ? "  " : "  回 ") + hudLaps, 12, 24);
     g.font = "14px monospace";
     if (ev) { g.fillText("自己ベスト " + evBestStr(ev.id), 12, 46); }
     else if (gameMode !== "endless") { const bt = bestTime[gameMode] !== null ? "  最速 " + fmtTime(bestTime[gameMode]) : ""; g.fillText("最高 " + best[gameMode] + bt, 12, 46); }
-    g.fillStyle = "#222"; g.strokeStyle = gameMode === "noitem" ? "#555" : (st.item ? ITEM_DEF[st.item].color : "#666"); g.lineWidth = 2;
-    g.fillRect(W / 2 - 90, 8, 180, 40); g.strokeRect(W / 2 - 90, 8, 180, 40);
-    g.textAlign = "center"; g.font = "bold 15px monospace";
-    if (gameMode === "noitem") { g.fillStyle = "#aaa"; g.fillText("ノーアイテム", W / 2, 33); }
-    else if (st.item) { g.fillStyle = ITEM_DEF[st.item].color; g.fillText(ITEM_DEF[st.item].icon + " " + ITEM_DEF[st.item].name + " [Space]", W / 2, 33); }
-    else { g.fillStyle = "#888"; g.fillText("アイテムなし", W / 2, 33); }
-    g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace"; g.fillText("タイム " + fmtTime(st.elapsed) + "  失敗 " + st.miss + "/2", W - 12, 24);
-    g.font = "13px monospace"; g.fillText("制限 " + interval(st.level).toFixed(1) + "秒  狙撃兵 " + (st.shooters || []).length, W - 12, 46);
+    if (!evIs(10) && !evIs(11)) {
+      g.fillStyle = "#222"; g.strokeStyle = gameMode === "noitem" ? "#555" : (st.item ? ITEM_DEF[st.item].color : "#666"); g.lineWidth = 2;
+      g.fillRect(W / 2 - 90, 8, 180, 40); g.strokeRect(W / 2 - 90, 8, 180, 40);
+      g.textAlign = "center"; g.font = "bold 15px monospace";
+      if (gameMode === "noitem") { g.fillStyle = "#aaa"; g.fillText("ノーアイテム", W / 2, 33); }
+      else if (st.item) { g.fillStyle = ITEM_DEF[st.item].color; g.fillText(ITEM_DEF[st.item].icon + " " + ITEM_DEF[st.item].name + " [Space]", W / 2, 33); }
+      else { g.fillStyle = "#888"; g.fillText("アイテムなし", W / 2, 33); }
+    }
+    g.textAlign = "right"; g.fillStyle = "#fff"; g.font = "bold 18px monospace";
+    if (evIs(10)) g.fillText("増援まで " + Math.max(0, Math.ceil(20 - (st.ev10Timer || 0))) + "秒", W - 12, 24);
+    else if (evIs(11)) g.fillText("タイム " + fmtTime(st.elapsed), W - 12, 24);
+    else g.fillText("タイム " + fmtTime(st.elapsed) + "  失敗 " + st.miss + "/2", W - 12, 24);
+    g.font = "13px monospace";
+    if (evIs(10) || evIs(11)) g.fillText("狙撃兵 " + (st.shooters || []).length, W - 12, 46);
+    else g.fillText("制限 " + interval(st.level).toFixed(1) + "秒  狙撃兵 " + (st.shooters || []).length, W - 12, 46);
     const fx = [];
     if (st.speedT > 0) fx.push("⚡" + st.speedT.toFixed(1) + "s");
     if (st.shieldT > 0) fx.push("🛡" + st.shieldT.toFixed(1) + "s");
     if (st.stunT > 0) fx.push("💨" + st.stunT.toFixed(1) + "s");
     if (fx.length) { g.textAlign = "center"; g.fillStyle = "#ff0"; g.font = "bold 14px monospace"; g.fillText(fx.join("  "), W / 2, 76); }
-    if (st.mode === "play") {
+    if (st.mode === "play" && !evIs(10) && !evIs(11)) {
       const r = st.t / interval(st.level);
       g.fillStyle = "#333"; g.fillRect(0, 56, W, 8); g.fillStyle = r > 0.8 ? "#f55" : "#4d4"; g.fillRect(0, 56, W * r, 8);
     }
@@ -3011,8 +3089,8 @@ function draw() {
   if (st.mode === "title") {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
-    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v4.0", W - 16, titleView === "root" ? 28 : 76);
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; if (titleView !== "event") g.fillText("板門店 シャトルラン", W / 2, 114);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.01", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3045,24 +3123,34 @@ function draw() {
       g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "bold 20px monospace"; g.fillText("イベント脱北", W / 2, 100);
       const bw = 200, bh = 110, gap = 24;
       for (let i = 0; i < 5; i++) {
-        const idx = evScroll + i; if (idx >= EVENTS.length) break;
-        const e2 = EVENTS[idx], x = 60 + i * (bw + gap), y = 140, focused = evCursor === idx, locked = evIsLocked(e2);
+        const idx = evScroll + i; if (idx >= EV_COUNT) break;
+        const e2 = evItemAt(idx), x = 60 + i * (bw + gap), y = 140, focused = evCursor === idx, locked = e2 ? evIsLocked(e2) : false, isBack = !e2;
         g.fillStyle = locked ? "#161922" : (focused ? "#1f6f3b" : "#1e2432"); g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
         g.fillRect(x, y, bw, bh); g.strokeRect(x, y, bw, bh);
-        g.fillStyle = locked ? "#778" : (focused ? "#ffe04a" : "#9aa8c7"); g.font = "bold 18px monospace"; g.fillText(EV_NUM[idx], x + bw / 2, y + 32);
-        g.fillStyle = locked ? "#778" : (focused ? "#fff" : "#ddd"); g.font = "bold 14px monospace";
-        const tt = locked ? "???" : e2.title;
-        if (tt.length > 8) { g.fillText(tt.slice(0, 8), x + bw / 2, y + 62); g.fillText(tt.slice(8), x + bw / 2, y + 84); }
-        else g.fillText(tt, x + bw / 2, y + 70);
+        if (isBack) {
+          g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "bold 18px monospace"; g.fillText("← もどる", x + bw / 2, y + 62);
+        } else {
+          g.fillStyle = locked ? "#778" : (focused ? "#ffe04a" : "#9aa8c7"); g.font = "bold 18px monospace"; g.fillText(EV_NUM[idx - 1], x + bw / 2, y + 32);
+          g.fillStyle = locked ? "#778" : (focused ? "#fff" : "#ddd"); g.font = "bold 14px monospace";
+          const tt = locked ? "???" : e2.title;
+          if (tt.length > 8) { g.fillText(tt.slice(0, 8), x + bw / 2, y + 62); g.fillText(tt.slice(8), x + bw / 2, y + 84); }
+          else g.fillText(tt, x + bw / 2, y + 70);
+        }
       }
-      const sel = EVENTS[evCursor], selLocked = evIsLocked(sel);
+      const sel = evItemAt(evCursor), selLocked = sel ? evIsLocked(sel) : false;
       g.fillStyle = "#1e2432"; g.strokeStyle = "#4eff8a"; g.lineWidth = 2;
       g.fillRect(60, 280, 1080, 110); g.strokeRect(60, 280, 1080, 110);
       g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 15px monospace";
-      g.fillText("使用キャラクター：" + (selLocked ? "???" : evCharLabel(sel)) + "　自己ベスト：" + (selLocked ? "---" : evBestStr(sel.id)), 80, 306);
-      g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
-      const lines = selLocked ? ["ヒント：通常モードをクリアすると...!?"] : sel.desc;
-      lines.forEach((ln, li) => { g.fillText(ln, 80, 332 + li * 20); });
+      if (!sel) {
+        g.fillText("ゲーム選択にもどる", 80, 306);
+        g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
+        g.fillText("通常脱北とイベント脱北の選択画面にもどります。", 80, 332);
+      } else {
+        g.fillText("使用キャラクター：" + (selLocked ? "???" : evCharLabel(sel)) + "　自己ベスト：" + (selLocked ? "---" : evBestStr(sel.id)), 80, 306);
+        g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
+        const lines = selLocked ? ["ヒント：通常モードをクリアすると...!?"] : sel.desc;
+        lines.forEach((ln, li) => { g.fillText(ln, 80, 332 + li * 20); });
+      }
       g.textAlign = "center"; g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("A/D・←→: ステージ選択　Space/Enter: 決定　Esc: もどる　クリックでも操作できます", W / 2, H - 14);
       return;
     }
@@ -3070,38 +3158,24 @@ function draw() {
       const e2 = ev;
       g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "bold 15px monospace";
       g.fillText(e2 ? ("イベント " + EV_NUM[e2.id - 1] + "「" + e2.title + "」") : "イベント脱北", W / 2, 134);
-      g.fillStyle = evCharCursor === 0 ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace"; g.fillText(evCharCursor === 0 ? "▶ キャラ選択 (A/D で切替)" : "キャラ選択", W / 2, 203);
-      for (const sb of TITLE_MENU_RECTS.skins) {
-        const allowed = evCharOptions().includes(sb.s), locked = sb.s === "s" && !isSecretSkinUnlocked(), active = selectedSkin === sb.s && allowed && !locked, focused = evCharCursor === 0 && active;
-        g.fillStyle = (!allowed || locked) ? "#161922" : (active ? "#2b6cb0" : "#252c3d"); g.strokeStyle = (!allowed || locked) ? "#444" : (focused ? "#ffe04a" : (active ? "#63b3ed" : "#556")); g.lineWidth = focused ? 3 : 2;
-        g.fillRect(sb.x, sb.y, sb.w, sb.h); g.strokeRect(sb.x, sb.y, sb.w, sb.h);
-        if (!allowed || locked) { g.fillStyle = "#778"; g.font = "bold 12px monospace"; g.fillText(locked ? "🔒 ？？？" : "—", sb.x + sb.w / 2, sb.y + 19); }
-        else { g.fillStyle = active ? "#fff" : "#ccc"; g.font = "bold 13px monospace"; g.fillText(SKIN_LABEL[sb.s], sb.x + sb.w / 2, sb.y + 19); }
+      g.fillStyle = evCharCursor === 0 ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace"; g.fillText(evCharCursor === 0 ? "▶ キャラ選択 (A/D で切替)" : "キャラ選択", W / 2, 160);
+      // v4.01: 選べるキャラだけを画像付きカードで並べる (選べないキャラは非表示)
+      for (const rc of evCharCardRects()) {
+        const active = selectedSkin === rc.s, focused = evCharCursor === 0 && active;
+        g.fillStyle = active ? "#2b6cb0" : "#252c3d"; g.strokeStyle = focused ? "#ffe04a" : (active ? "#63b3ed" : "#556"); g.lineWidth = focused ? 3 : 2;
+        g.fillRect(rc.x, rc.y, rc.w, rc.h); g.strokeRect(rc.x, rc.y, rc.w, rc.h);
+        olDrawSkinAt(rc.x + rc.w / 2, rc.y + rc.h - 26, rc.s, 1, 0, false, 0.8);
+        g.fillStyle = active ? "#fff" : "#ccc"; g.font = "bold 13px monospace"; g.fillText(SKIN_LABEL[rc.s], rc.x + rc.w / 2, rc.y + rc.h - 8);
       }
-      {
-        const bm = TITLE_MENU_RECTS.bgm, bf = evCharCursor === 1;
-        g.textAlign = "center";
-        g.fillStyle = bf ? "#ffd84a" : "#aaa"; g.font = "bold 12px monospace";
-        g.fillText(bf ? "▶ BGM選択 (A/D で切替)" : "BGM選択", W / 2, 257);
-        for (const key of ["prev", "next"]) {
-          const bb = bm[key];
-          g.fillStyle = "#252c3d"; g.strokeStyle = bf ? "#ffe04a" : "#556"; g.lineWidth = bf ? 3 : 2;
-          g.fillRect(bb.x, bb.y, bb.w, bb.h); g.strokeRect(bb.x, bb.y, bb.w, bb.h);
-          g.fillStyle = "#ddd"; g.font = "bold 16px monospace"; g.fillText(key === "prev" ? "◀" : "▶", bb.x + bb.w / 2, bb.y + 20);
-        }
-        g.fillStyle = "#2b6cb0"; g.strokeStyle = bf ? "#ffe04a" : "#63b3ed"; g.lineWidth = bf ? 3 : 2;
-        g.fillRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h); g.strokeRect(bm.name.x, bm.name.y, bm.name.w, bm.name.h);
-        g.fillStyle = "#fff"; g.font = "bold 14px monospace";
-        g.fillText("♪ " + ((bgmMenuList().find(x => x.id === bgmValidChoice()) || { name: "" }).name), bm.name.x + bm.name.w / 2, bm.name.y + 19);
-      }
-      const startFoc = evCharCursor === 2, backFoc = evCharCursor === 3;
+      // v4.01: BGMは「合戦の時」固定のためBGM選択ブロックなし。スタート/もどるは中央配置
+      const startFoc = evCharCursor === 1, backFoc = evCharCursor === 2;
       g.fillStyle = startFoc ? "#1f6f3b" : "#1e2432"; g.strokeStyle = startFoc ? "#4eff8a" : "#556"; g.lineWidth = startFoc ? 3 : 1.5;
-      g.fillRect(W / 2 - 110, 300, 220, 36); g.strokeRect(W / 2 - 110, 300, 220, 36);
-      g.fillStyle = startFoc ? "#fff" : "#ddd"; g.font = "bold 17px monospace"; g.fillText((startFoc ? "▶ " : "") + "スタート", W / 2, 323);
+      g.fillRect(EVCHAR_START_RECT.x, EVCHAR_START_RECT.y, EVCHAR_START_RECT.w, EVCHAR_START_RECT.h); g.strokeRect(EVCHAR_START_RECT.x, EVCHAR_START_RECT.y, EVCHAR_START_RECT.w, EVCHAR_START_RECT.h);
+      g.fillStyle = startFoc ? "#fff" : "#ddd"; g.font = "bold 17px monospace"; g.fillText((startFoc ? "▶ " : "") + "スタート", W / 2, EVCHAR_START_RECT.y + 23);
       g.fillStyle = backFoc ? "#3a455e" : "#1e2432"; g.strokeStyle = backFoc ? "#4eff8a" : "#556"; g.lineWidth = backFoc ? 3 : 1.5;
-      g.fillRect(W / 2 + 6, 346, 218, 32); g.strokeRect(W / 2 + 6, 346, 218, 32);
-      g.fillStyle = backFoc ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((backFoc ? "▶ " : "") + "← もどる", W / 2 + 115, 365);
-      g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("W/S・A/D: 項目移動/切替　Space/Enter: 決定　O+Spaceで大江裕　マウスクリックでも操作できます", W / 2, H - 14);
+      g.fillRect(EVCHAR_BACK_RECT.x, EVCHAR_BACK_RECT.y, EVCHAR_BACK_RECT.w, EVCHAR_BACK_RECT.h); g.strokeRect(EVCHAR_BACK_RECT.x, EVCHAR_BACK_RECT.y, EVCHAR_BACK_RECT.w, EVCHAR_BACK_RECT.h);
+      g.fillStyle = backFoc ? "#fff" : "#ddd"; g.font = "bold 14px monospace"; g.fillText((backFoc ? "▶ " : "") + "← もどる", W / 2, EVCHAR_BACK_RECT.y + 19);
+      g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("W/S・A/D: 項目移動/切替　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 14);
       return;
     }
     g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "13px monospace";
