@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v3.8</title>
+<title>板門店 シャトルラン v3.9</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2620,7 +2620,7 @@ function draw() {
     g.fillStyle = "rgba(16, 20, 28, 0.84)";
     if (titleView === "root") g.fillRect(0, 0, W, H); else g.fillRect(0, 56, W, H - 56);
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.7", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; g.fillText("v3.9", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3472,6 +3472,11 @@ function olMergeBullets(list) {
 // ゲスト側: 毎フレームの補間（なめらか表示）と自分のキャラの先行移動（入力の遅れを感じさせない）
 function olGuestStep(dt) {
   if (OL.phase === "result") OL.resultCutinT = (OL.resultCutinT || 0) + dt;
+  // v3.9: 凍結中はパケットが1つ落ちても演出が止まらないよう、ゲスト側でも
+  // 死亡演出タイマーを進める。ホストの権威ある値が届けばそこで上書きされる。
+  if (OL.phase === "play" && OL.fr) {
+    for (const o of OL.players) if (!o.alive && o.deathAnimActive) o.deathAnimT = Math.min(2.2, (o.deathAnimT || 0) + dt);
+  }
   const now = performance.now();
   const sinceState = OL.lastStateAt ? Math.max(0, (now - OL.lastStateAt) / 1000) : 0;
   const stateFresh = sinceState < 0.35;
@@ -4006,6 +4011,50 @@ function olHandleVote(p, v) {
     }
   }
 }
+// v3.9: 状態ブロードキャストを関数化。凍結中もここを呼ぶ。
+// 従来は凍結中の return でこの処理まで届かず、死亡演出の2.2〜2.6秒間
+// ホストがゲストへ何も送らなかったため、ゲストは死亡を知らずに動き続け、
+// 敵だけ止まって見えた直後にリザルトへ跳んでいた。
+function olBroadcastState(dt, force) {
+  if (!OL.isHost || !OL.active) return;
+    // 状態ブロードキャスト（対戦中は約25Hz／ロビー等は4Hz）
+    // v3.8: 状態は fast（順序なし・再送なし）専用にする。従来は fast が無い/
+    // 大きい場合に信頼性あり順序付き路へフォールバックしており、そこで
+    // キューが詰まると古い状態がまとめて届き、ゲストが大きく巻き戻った。
+    // 詰まっている相手にはその回を送らず、次の新しい状態だけ届ける。
+    const gamePh = OL.phase === "countdown" || OL.phase === "play" || OL.phase === "cutin" || OL.phase === "reviving" || OL.phase === "result";
+    OL.syncAccum += dt;
+    if (force || OL.syncAccum >= (gamePh ? 0.04 : 0.25)) {
+      OL.syncAccum = 0;
+      OL.stateN = (OL.stateN || 0) + 1;
+      const acks = {};
+      OL.conns.forEach((c, pid) => { if (c && c._lastInputN !== undefined) acks[pid] = c._lastInputN; });
+      const pkt = {
+        t: "state", n: OL.stateN, st: Date.now(), acks, phase: OL.phase, mode: OL.olMode, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
+        bt: Math.round((OL.battleTimeLeft || 0) * 100) / 100, btl: OL.battleTimeLimit || 120, bwt: OL.battleWinnerTeam || null,
+        globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
+        p: OL.players.map(olPackPlayer),
+        soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
+        patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights,
+        cutin: OL.cutin
+      };
+      if (!gamePh || OL.stateN % 25 === 0) pkt.roster = OL.players.map(olPublicLobbyPlayer);
+      const stat = JSON.stringify([OL.mines, OL.items], olNum);
+      if (stat !== OL.lastStat || OL.stateN % 25 === 0) {
+        OL.lastStat = stat;
+        OL.sn = Math.max((OL.sn || 0) + 1, Date.now());
+        const staticMsg = { t: "static", sn: OL.sn, mines: OL.mines, items: OL.items };
+        const staticBody = JSON.stringify(staticMsg, olNum);
+        OL.conns.forEach(c => { if (c && c.open) olFastSend(c, staticBody); });
+        olBroadcast(staticMsg);
+      }
+      const body = JSON.stringify(pkt, olNum);
+      OL.conns.forEach(c => {
+        if (!c || !c.open) return;
+        olSendStateToGuest(c, pkt, body);
+      });
+    }
+}
 function olUpdate(dt) {
   if (!OL.active) return;
   if (OL.fxFlash > 0) OL.fxFlash = Math.max(0, OL.fxFlash - dt);
@@ -4113,6 +4162,8 @@ function olUpdate(dt) {
           playFanfare();
         }
       }
+      // v3.9: 凍結中も状態を送る。最初の凍結ティックとリザルト移行時は即送る。
+      olBroadcastState(dt, OL.freezeT < 0.05 || OL.phase === "result");
       return;
     }
     OL.elapsed += dt;
@@ -4126,6 +4177,7 @@ function olUpdate(dt) {
       OL.battleTimeLeft = Math.max(0, (OL.battleTimeLeft || 0) - dt);
       if (OL.battleTimeLeft <= 0) {
         olCheckSurvivalEnd();
+        olBroadcastState(dt, true);
         return;
       }
     }
@@ -4647,43 +4699,8 @@ function olUpdate(dt) {
     OL.bullets = OL.bullets.filter(b => b.x > 105 && b.x < W - 105 && b.y > 0 && b.y < H);
   }
 
-  // 状態ブロードキャスト（対戦中は約25Hz／ロビー等は4Hz）
-  // v3.8: 状態は fast（順序なし・再送なし）専用にする。従来は fast が無い/
-  // 大きい場合に信頼性あり順序付き路へフォールバックしており、そこで
-  // キューが詰まると古い状態がまとめて届き、ゲストが大きく巻き戻った。
-  // 詰まっている相手にはその回を送らず、次の新しい状態だけ届ける。
-  const gamePh = OL.phase === "countdown" || OL.phase === "play" || OL.phase === "cutin" || OL.phase === "reviving" || OL.phase === "result";
-  OL.syncAccum += dt;
-  if (OL.syncAccum >= (gamePh ? 0.04 : 0.25)) {
-    OL.syncAccum = 0;
-    OL.stateN = (OL.stateN || 0) + 1;
-    const acks = {};
-    OL.conns.forEach((c, pid) => { if (c && c._lastInputN !== undefined) acks[pid] = c._lastInputN; });
-    const pkt = {
-      t: "state", n: OL.stateN, st: Date.now(), acks, phase: OL.phase, mode: OL.olMode, cd: Math.round(OL.cd * 100) / 100, elapsed: Math.round(OL.elapsed * 100) / 100, level: OL.level,
-      bt: Math.round((OL.battleTimeLeft || 0) * 100) / 100, btl: OL.battleTimeLimit || 120, bwt: OL.battleWinnerTeam || null,
-      globalInvT: Math.round(OL.globalInvT * 100) / 100, winnerId: OL.winnerId, msg: OL.msg, fxFlash: OL.fxFlash, fr: OL.freeze ? 1 : 0,
-      p: OL.players.map(olPackPlayer),
-      soldiers: OL.soldiers, shooters: OL.shooters, bullets: OL.bullets,
-      patrols: OL.patrols, dogs: OL.dogs, lights: OL.lights,
-      cutin: OL.cutin
-    };
-    if (!gamePh || OL.stateN % 25 === 0) pkt.roster = OL.players.map(olPublicLobbyPlayer);
-    const stat = JSON.stringify([OL.mines, OL.items], olNum);
-    if (stat !== OL.lastStat || OL.stateN % 25 === 0) {
-      OL.lastStat = stat;
-      OL.sn = Math.max((OL.sn || 0) + 1, Date.now());
-      const staticMsg = { t: "static", sn: OL.sn, mines: OL.mines, items: OL.items };
-      const staticBody = JSON.stringify(staticMsg, olNum);
-      OL.conns.forEach(c => { if (c && c.open) olFastSend(c, staticBody); });
-      olBroadcast(staticMsg);
-    }
-    const body = JSON.stringify(pkt, olNum);
-    OL.conns.forEach(c => {
-      if (!c || !c.open) return;
-      olSendStateToGuest(c, pkt, body);
-    });
-  }
+  olBroadcastState(dt);
+
 }
 
 function olDrawSkinAt(x, y, skin, face, walk, moving, scale) {
