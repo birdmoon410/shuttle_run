@@ -3200,9 +3200,10 @@ function draw() {
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace";
     if (titleView !== "event") { // v4.04: タイトル文字の部分に title.png を表示 (無ければ文字)
       if (titleImg.complete && titleImg.naturalWidth > 0) {
-        let th = 64, tw = th * (titleImg.naturalWidth / titleImg.naturalHeight);
-        if (tw > 760) { tw = 760; th = tw / (titleImg.naturalWidth / titleImg.naturalHeight); }
-        g.drawImage(titleImg, W / 2 - tw / 2, 58, tw, th);
+        // v4.04修正: タイトル画像を拡大 (高さ64→96、幅上限760→1000)。下端は122のままにして下の文字と被らないよう上に伸ばす
+        let th = 96, tw = th * (titleImg.naturalWidth / titleImg.naturalHeight);
+        if (tw > 1000) { tw = 1000; th = tw / (titleImg.naturalWidth / titleImg.naturalHeight); }
+        g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
     g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.04", W - 16, titleView === "root" ? 28 : 76);
