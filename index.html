@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.03</title>
+<title>板門店 シャトルラン v4.04</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -231,7 +231,7 @@
     <div class="rank-tabs">
       <button id="at-single" class="active">シングル脱北</button>
       <button id="at-vs">VS脱北</button>
-      <button id="at-event">イベント戦</button>
+      <button id="at-event">イベント脱北</button>
       <button id="at-equip">実績装備</button>
     </div>
     <div id="ach-hint" style="text-align:center;color:#9aa8c7;font-size:11px;margin:-4px 0 8px;">←/→ (A/D) キーでタブ切替</div>
@@ -261,6 +261,7 @@
       <button id="rt-endless">エンドレス</button>
       <button id="rt-ev10">あやうし！脱北者</button>
     </div>
+    <div id="rank-hint" style="text-align:center;color:#9aa8c7;font-size:11px;margin:-4px 0 8px;">←/→ (A/D) キーでタブ切替</div>
     <div id="rank-content"></div>
     <div class="rank-actions">
       <button id="rank-clear" class="danger">このモードの記録を削除</button>
@@ -386,7 +387,7 @@ const ACH_DEFS = [
   { id: "vs_omen_get",    category: "vs", icon: "🔮", title: "復活の兆し",         desc: "VS脱北で「復活の兆し」を入手する" },
   { id: "vs_revive_ok",   category: "vs", icon: "✨", title: "不屈の脱北者",       desc: "VS脱北で復活チャンスに成功する" },
   { id: "vs_revive_ng",   category: "vs", icon: "😞", title: "卑屈の脱北者",       desc: "VS脱北で復活チャンスに失敗する" },
-  // イベント戦 実績
+  // イベント脱北 実績
   { id: "ev_first",    category: "event", icon: "🎪", title: "イベント脱北者",     desc: "イベント脱北を初めてクリアする" },
   { id: "ev_5",        category: "event", icon: "🎉", title: "パーティ荒らし",     desc: "イベント脱北を5種類クリアする" },
   { id: "ev_10kinds",  category: "event", icon: "😈", title: "アンファン・テリブル", desc: "イベント脱北を10種類クリアする" },
@@ -859,6 +860,7 @@ function unlockAch(id) {
   achState.unlocked[id] = Date.now();
   saveAch();
   showAchToast(def);
+  if (id === "ev_10kinds") setTimeout(() => flashToast("🎵 BGM「合戦の時」が通常・VSプレイで使用可能になりました！ランダム選曲の候補にも入ります", 4500), 3600); // v4.04: アンファン・テリブル達成時のお知らせ
 }
 function getVisibleAchDefs(tab = achTab) {
   const staffUnlocked = !!achState.unlocked["staff_credit"];
@@ -958,7 +960,7 @@ function renderAch() {
   if (achCursor >= totalRows) achCursor = totalRows - 1;
   if (achCursor < 0) achCursor = 0;
   const count = vis.filter(a => !!achState.unlocked[a.id]).length;
-  const tabName = achTab === "vs" ? "VS脱北" : (achTab === "event" ? "イベント戦" : "シングル脱北");
+  const tabName = achTab === "vs" ? "VS脱北" : (achTab === "event" ? "イベント脱北" : "シングル脱北");
   document.getElementById("ach-summary").textContent = `${tabName} 達成数: ${count} / ${vis.length}`;
   const listEl = document.getElementById("ach-list");
   listEl.innerHTML = ordered.map((a, i) => {
@@ -1253,6 +1255,7 @@ const evImgDog = new Image(); evImgDog.src = "dog.png";
 const evImgWake = new Image(); evImgWake.src = "wake.png"; // v4.03: ⑫の犬の攻撃前画像 (無ければ dog にフォールバック)
 const evImgFack = new Image(); evImgFack.src = "fack.png";
 const evImgBoy = new Image(); evImgBoy.src = "boy.png";
+const titleImg = new Image(); titleImg.src = "title.png"; // v4.04: タイトルロゴ (無ければ文字表示にフォールバック)
 function evDrawImg(img, x, y, h, face) {
   if (!img || !img.complete || !img.naturalWidth) return false;
   const w = h * (img.naturalWidth / img.naturalHeight);
@@ -1288,6 +1291,43 @@ const EVENTS = [
   { id: 12, title: "自分がライバル", char: "s", base: "normal", goal: 20, desc: ["敵は己が心の中に常にあり。大学生となったとりしゅーよ、かつての自分に打ち勝て！"] }
 ];
 const EV_NUM = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨", "⑩", "⑪", "⑫"];
+// v4.04: イベント選択のスクリーンショット (ev1.png〜ev12.png があればそれを表示、無ければゲーム画面風プレビューを描く)
+const evShotImgs = {};
+EVENTS.forEach(e => { const im = new Image(); im.src = "ev" + e.id + ".png"; evShotImgs[e.id] = im; });
+function evShotImgReady(id) { const im = evShotImgs[id]; return !!(im && im.complete && im.naturalWidth > 0); }
+function evDrawShot(x, y, w, h, id) {
+  const im = evShotImgs[id];
+  if (evShotImgReady(id)) {
+    const sr = im.naturalWidth / im.naturalHeight, dr = w / h;
+    let sw, sh, sx, sy;
+    if (sr > dr) { sh = im.naturalHeight; sw = sh * dr; sx = (im.naturalWidth - sw) / 2; sy = 0; }
+    else { sw = im.naturalWidth; sh = sw / dr; sx = 0; sy = (im.naturalHeight - sh) / 2; }
+    g.drawImage(im, sx, sy, sw, sh, x, y, w, h);
+    return true;
+  }
+  g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+  g.fillStyle = "#8f8f88"; g.fillRect(x, y, w, h);
+  g.fillStyle = "#2f6fb5"; g.fillRect(x + w * 0.32, y + 4, w * 0.36, 12);
+  g.fillStyle = "#ffd84a"; g.fillRect(x + 10, y + 8, 3, h - 16); g.fillRect(x + w - 13, y + 8, 3, h - 16);
+  const man = (cx, cy, body) => { g.fillStyle = body; g.fillRect(cx - 5, cy - 6, 10, 13); g.fillStyle = "#f0c9a0"; g.fillRect(cx - 4, cy - 14, 8, 8); g.fillStyle = "#222"; g.fillRect(cx - 5, cy - 17, 10, 4); };
+  const dot = (cx, cy, c, r) => { g.fillStyle = c; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill(); };
+  const px = x + w / 2, py = y + h - 22;
+  if (id === 1) { g.strokeStyle = "#3ec8ff"; g.lineWidth = 2; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(px - 52, py - 8 + i * 8); g.lineTo(px - 26, py - 8 + i * 8); g.stroke(); } man(px, py, "#3a6ea5"); }
+  else if (id === 2) { g.fillStyle = "rgba(255,255,255,.55)"; g.fillRect(x, y, w, h); man(px, py, "#3a6ea5"); dot(px + 30, py - 10, "#fff", 6); }
+  else if (id === 3) { man(x + w * 0.3, y + 34, "#26282e"); man(x + w * 0.68, y + 40, "#f48fb1"); man(px, py, "#3a6ea5"); dot(x + w * 0.8, y + 22, "#e02020", 5); }
+  else if (id === 4) { man(x + w * 0.25, y + 36, "#6b7a3f"); man(x + w * 0.5, y + 30, "#6b7a3f"); man(x + w * 0.75, y + 38, "#6b7a3f"); man(px, py, "#3a6ea5"); }
+  else if (id === 5) { g.fillStyle = "#3ec8ff"; g.fillRect(x + w * 0.2 - 8, y + 22, 16, 16); g.fillStyle = "#ffd84a"; g.fillRect(x + w * 0.5 - 8, y + 22, 16, 16); g.fillStyle = "#fff"; g.fillRect(x + w * 0.8 - 8, y + 22, 16, 16); man(px, py, "#3a6ea5"); }
+  else if (id === 6) { man(x + w * 0.3, y + 34, "#7a5a3a"); man(x + w * 0.7, y + 52, "#7a5a3a"); man(px, py, "#3a6ea5"); }
+  else if (id === 7) { man(x + w * 0.22, y + 32, "#6b7a3f"); man(x + w * 0.78, y + 32, "#6b7a3f"); dot(x + w * 0.35, py - 4, "#222", 5); dot(x + w * 0.65, py - 4, "#222", 5); man(px, py, "#3a6ea5"); }
+  else if (id === 8) { man(x + w * 0.2, y + 34, "#f48fb1"); man(x + w * 0.45, y + 30, "#f48fb1"); man(x + w * 0.7, y + 36, "#f48fb1"); man(px, py, "#26282e"); }
+  else if (id === 9) { g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center"; g.fillText("20", x + w / 2, y + 34); man(px, py, "#3a6ea5"); }
+  else if (id === 10) { g.strokeStyle = "#fff"; g.lineWidth = 2; g.strokeRect(x + 16, y + 18, w - 32, h - 30); man(x + w * 0.3, y + 40, "#6b7a3f"); man(x + w * 0.7, y + 36, "#f48fb1"); man(px, py, "#3a6ea5"); }
+  else if (id === 11) { for (let i = 0; i < 11; i++) dot(x + 22 + (i % 4) * 48, y + 30 + Math.floor(i / 4) * 22, i === 5 ? "#2ecc40" : "#ddd", 6); }
+  else if (id === 12) { man(x + w * 0.18, y + 34, "#6b7a3f"); man(x + w * 0.38, y + 32, "#ff8fb1"); man(x + w * 0.58, y + 34, "#8a5a2a"); man(x + w * 0.78, y + 32, "#3a6ea5"); man(px, py, "#3a6ea5"); }
+  else man(px, py, "#3a6ea5");
+  g.restore();
+  return false;
+}
 let ev = null;
 let evCursor = 0, evScroll = 0, evCharCursor = 0, gameCursor = 0;
 function evIs(id) { return !!(ev && ev.id === id); }
@@ -1440,7 +1480,7 @@ function renderRanking(mode) {
   list.forEach((r, i) => {
     const isMe = lastRankEntry && r.date === lastRankEntry.date && r.time === lastRankEntry.time;
     const medal = i === 0 ? "🥇1位" : i === 1 ? "🥈2位" : i === 2 ? "🥉3位" : `${i + 1}位`;
-    const status = isEv10 ? `生存 ${fmtTime(r.time)}` : (isEnd ? fmtTime(r.time) : (r.cleared ? `脱北 ${fmtTime(r.time)}` : `粛清 (${fmtTime(r.time)})`));
+    const status = isEv10 ? fmtTime(r.time) : (isEnd ? fmtTime(r.time) : (r.cleared ? `脱北 ${fmtTime(r.time)}` : `粛清 (${fmtTime(r.time)})`)); // v4.04: あやうし！はタイムだけ
     html += `<tr class="${isMe ? "me" : ""}"><td>${medal}</td><td>${isEv10 ? "—" : (r.laps + (isEnd ? "" : "/" + GOAL))}</td><td>${status}</td><td>${fmtDate(r.date)}</td></tr>`;
   });
   html += `</tbody></table>`;
@@ -1552,13 +1592,15 @@ const BGM_TRACKS = [
   { id: "senka", name: "戦火を超えて", src: "戦火を超えて.mp3", vol: 0.023 },
   { id: "orchestra", name: "orchestral mission", src: "orchestral_mission.mp3", vol: 0.028 },
   { id: "tengoku", name: "天国と地獄", src: "天国と地獄.mp3", vol: 0.055 },
-  { id: "gassen", name: "合戦の時", src: "合戦の時.mp3", vol: 0.049 },
+  { id: "gassen", name: "合戦の時", src: "合戦の時.mp3", vol: 0.049, secret: true, ach: "ev_10kinds" }, // v4.04: アンファン・テリブル達成で通常・VSでも使用可能に
   { id: "soviet", name: "ソ連国歌", src: "secret2.mp3", vol: 0.022, secret: true, ach: "soviet_song" } // 隠し曲: U,S,S,Rで解禁
 ];
-const BGM_POOL_N = 6; // ランダム/マルチ抽選の対象は隠し曲を除いた先頭6曲
+const BGM_POOL_N = 6; // v4.04: ランダム/マルチ抽選は bgmRandomPool() を使用 (先頭6曲+解禁済みの合戦の時)
 const BGM_SECRET_ID = "konggyo"; // 隠し曲(mp3版コンギョ)。実績「攻撃戦だ」で解禁
 const BGM_CHOICE_KEY = "shuttle_bgm_choice_v2";
 function bgmKonggyoUnlocked() { return !!(achState && achState.unlocked && achState.unlocked["konggyo_song"]); }
+function bgmGassenUnlocked() { return !!(achState && achState.unlocked && achState.unlocked["ev_10kinds"]); } // v4.04: アンファン・テリブルで「合戦の時」解禁
+function bgmRandomPool() { const pool = [0, 1, 2, 3, 4, 5]; if (bgmGassenUnlocked()) pool.push(BGM_TRACKS.findIndex(t => t.id === "gassen")); return pool; } // v4.04: ランダム選曲の候補
 function bgmMenuList() {
   const l = BGM_TRACKS.filter(t => !t.secret).map(t => ({ id: t.id, name: t.name }));
   if (bgmKonggyoUnlocked()) l.push({ id: BGM_SECRET_ID, name: "コンギョ" });
@@ -1699,7 +1741,7 @@ function startBgmIdx(i) { if (i < 0) startBgmMp3(); else if (i > 0) startBgmTrac
 function startBgmByChoice(reroll) {
   if (reroll) {
     const c = bgmValidChoice();
-    bgmResolved = c === "random" ? ((Math.random() * BGM_POOL_N) | 0) : (c === BGM_SECRET_ID ? -1 : BGM_TRACKS.findIndex(t => t.id === c));
+    if (c === "random") { const pool = bgmRandomPool(); bgmResolved = pool[(Math.random() * pool.length) | 0]; } else bgmResolved = (c === BGM_SECRET_ID ? -1 : BGM_TRACKS.findIndex(t => t.id === c));
   }
   if (keyC) startBgmMp3();
   else startBgmIdx(bgmResolved);
@@ -2281,6 +2323,13 @@ addEventListener("keydown", e => {
   if (k === "r" && !achOpen && !setOpen) { toggleRankModal(); return; }
   if (k === "h" && st.mode !== "play" && st.mode !== "ready" && !rankOpen && !setOpen) { toggleAchModal(); return; }
   if (rankOpen || achOpen || setOpen) {
+    if (rankOpen && (k === "arrowleft" || k === "a" || k === "arrowright" || k === "d")) { // v4.04: ランキングのタブ切替も実績同様 A/D で
+      e.preventDefault();
+      const order = ["normal", "noitem", "endless", "ev10"], dirn = (k === "arrowleft" || k === "a") ? -1 : 1;
+      renderRanking(order[(order.indexOf(rankTab) + dirn + order.length) % order.length]);
+      sound(560, 0.04);
+      return;
+    }
     if (achOpen && achTab === "equip" && eqHandleKey(e, k)) return;
     if (achOpen && achTab !== "equip" && (k === "arrowup" || k === "w" || k === "arrowdown" || k === "s")) {
       e.preventDefault();
@@ -3148,8 +3197,15 @@ function draw() {
     if (titleView === "root") g.fillRect(0, 0, W, H);
     else if (titleView === "game") { g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56); g.fillStyle = "rgba(16, 20, 28, 0.84)"; g.fillRect(0, 56, W, H - 56); } // v4.02修正: ゲーム選択画面は上部の帯を黒く残し、文字なし
     else g.fillRect(0, 56, W, H - 56);
-    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace"; if (titleView !== "event") g.fillText("板門店 シャトルラン", W / 2, 114);
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.03", W - 16, titleView === "root" ? 28 : 76);
+    g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace";
+    if (titleView !== "event") { // v4.04: タイトル文字の部分に title.png を表示 (無ければ文字)
+      if (titleImg.complete && titleImg.naturalWidth > 0) {
+        let th = 64, tw = th * (titleImg.naturalWidth / titleImg.naturalHeight);
+        if (tw > 760) { tw = 760; th = tw / (titleImg.naturalWidth / titleImg.naturalHeight); }
+        g.drawImage(titleImg, W / 2 - tw / 2, 58, tw, th);
+      } else g.fillText("板門店 シャトルラン", W / 2, 114);
+    }
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.04", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3184,31 +3240,36 @@ function draw() {
       for (let i = 0; i < 5; i++) {
         const idx = evScroll + i; if (idx >= EV_COUNT) break;
         const e2 = evItemAt(idx), x = 60 + i * (bw + gap), y = 140, focused = evCursor === idx, locked = e2 ? evIsLocked(e2) : false, isBack = !e2;
-        g.fillStyle = locked ? "#161922" : (focused ? "#1f6f3b" : "#1e2432"); g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
-        g.fillRect(x, y, bw, bh); g.strokeRect(x, y, bw, bh);
+        const cleared = e2 ? !!achState.unlocked["ev" + e2.id] : false; // v4.04: クリア済みは枠色を変える
+        g.fillStyle = locked ? "#161922" : (focused ? "#1f6f3b" : "#1e2432"); g.strokeStyle = focused ? "#ffe04a" : (locked ? "#556" : (cleared ? "#4eff8a" : "#556")); g.lineWidth = focused ? 4 : 2;
+        g.fillRect(x, y, bw, bh);
         if (isBack) {
-          g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "bold 18px monospace"; g.fillText("← もどる", x + bw / 2, y + 62);
+          g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("← もどる", x + bw / 2, y + 62);
+        } else if (locked) {
+          g.fillStyle = "#778"; g.font = "bold 18px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[idx - 1], x + 10, y + 24);
+          g.fillStyle = "#778"; g.font = "bold 16px monospace"; g.textAlign = "center"; g.fillText("???", x + bw / 2, y + 66);
         } else {
-          g.fillStyle = locked ? "#778" : (focused ? "#ffe04a" : "#9aa8c7"); g.font = "bold 18px monospace"; g.fillText(EV_NUM[idx - 1], x + bw / 2, y + 32);
-          g.fillStyle = locked ? "#778" : (focused ? "#fff" : "#ddd"); g.font = "bold 14px monospace";
-          const tt = locked ? "???" : e2.title;
-          if (tt.length > 8) { g.fillText(tt.slice(0, 8), x + bw / 2, y + 62); g.fillText(tt.slice(8), x + bw / 2, y + 84); }
-          else g.fillText(tt, x + bw / 2, y + 70);
+          evDrawShot(x + 4, y + 4, bw - 8, bh - 8, e2.id); // v4.04: タイトルの代わりにプレイ中のゲーム画面 (画像があれば evN.png、無ければプレビュー描画)
+          g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(x + 4, y + 4, 36, 24); // v4.04: 数字はスクリーンショットの左上
+          g.fillStyle = focused ? "#ffe04a" : "#fff"; g.font = "bold 17px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[idx - 1], x + 10, y + 23);
         }
+        g.strokeRect(x, y, bw, bh);
       }
       const sel = evItemAt(evCursor), selLocked = sel ? evIsLocked(sel) : false;
       g.fillStyle = "#1e2432"; g.strokeStyle = "#4eff8a"; g.lineWidth = 2;
       g.fillRect(60, 280, 1080, 110); g.strokeRect(60, 280, 1080, 110);
       g.textAlign = "left"; g.fillStyle = "#fff"; g.font = "bold 15px monospace";
       if (!sel) {
-        g.fillText("ゲーム選択にもどる", 80, 306);
+        g.fillStyle = "#ffd84a"; g.font = "bold 16px monospace"; g.fillText("ゲーム選択にもどる", 80, 304); // v4.04: タイトルは下の四角の中へ
         g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
-        g.fillText("通常脱北とイベント脱北の選択画面にもどります。", 80, 332);
+        g.fillText("通常脱北とイベント脱北の選択画面にもどります。", 80, 352);
       } else {
-        g.fillText("使用キャラクター：" + (selLocked ? "???" : evCharLabel(sel)) + "　自己ベスト：" + (selLocked ? "---" : evBestStr(sel.id)), 80, 306);
+        g.fillStyle = "#ffd84a"; g.font = "bold 16px monospace"; g.fillText(selLocked ? "???" : (EV_NUM[sel.id - 1] + " " + sel.title), 80, 304); // v4.04: タイトルは下の四角の中へ
+        g.fillStyle = "#fff"; g.font = "bold 15px monospace";
+        g.fillText("使用キャラクター：" + (selLocked ? "???" : evCharLabel(sel)) + "　自己ベスト：" + (selLocked ? "---" : evBestStr(sel.id)), 80, 328);
         g.fillStyle = "#cfd8e3"; g.font = "14px monospace";
         const lines = selLocked ? ["ヒント：通常モードをクリアすると...!?"] : sel.desc;
-        lines.forEach((ln, li) => { g.fillText(ln, 80, 332 + li * 20); });
+        lines.forEach((ln, li) => { g.fillText(ln, 80, 352 + li * 20); });
       }
       g.textAlign = "center"; g.fillStyle = "#bbb"; g.font = "12px monospace"; g.fillText("A/D・←→: ステージ選択　Space/Enter: 決定　Esc: もどる　クリックでも操作できます", W / 2, H - 14);
       return;
@@ -4438,7 +4499,7 @@ function olStartMatch() {
   });
   if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   OL.bgmMp3 = !!keyC; // ホストがCを押しながらスタートしたら全員Cキー曲（選択曲より優先）
-  OL.bgmIdx = (Math.random() * BGM_POOL_N) | 0; // それ以外は選べる曲(隠し曲除く)からランダム（全員同じ曲）
+  { const pool = bgmRandomPool(); OL.bgmIdx = pool[(Math.random() * pool.length) | 0]; } // v4.04: それ以外は選べる曲からランダム（全員同じ曲。合戦の時は解禁済みの場合のみ候補）
   if (OL.bgmMp3) startBgmMp3(); else startBgmIdx(OL.bgmIdx);
   olBroadcast({ t: "start", mode: OL.olMode, btl: OL.battleTimeLimit, mp3: OL.bgmMp3, bgm: OL.bgmIdx, players: OL.players.map(olPublicLobbyPlayer) });
 }
