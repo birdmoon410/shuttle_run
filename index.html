@@ -2358,6 +2358,7 @@ addEventListener("keydown", e => {
       if (evCharCursor === 0 && (k === "arrowright" || k === "d")) { e.preventDefault(); const av = evCharOptions(); selectedSkin = av[(Math.max(0, av.indexOf(selectedSkin)) + 1) % av.length]; sound(660, 0.05); return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
+        if (evCharCursor === 2) { titleView = "event"; ev = null; sound(440, 0.05); return; } // もどるにカーソルがあるときはスペースでもどる
         start(); // v4.02: カーソル位置に関わらず選択中のキャラで即スタート (O+Spaceはstart()内で大江裕になる)
         return;
       }
