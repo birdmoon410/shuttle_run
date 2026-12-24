@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.06</title>
+<title>板門店 シャトルラン v4.07</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -860,7 +860,7 @@ function unlockAch(id) {
   achState.unlocked[id] = Date.now();
   saveAch();
   showAchToast(def);
-  if (id === "ev_10kinds") setTimeout(() => flashToast("🎵 BGM「合戦の時」が通常・VSプレイで使用可能になりました！ランダム選曲の候補にも入ります", 4500), 3600); // v4.04: アンファン・テリブル達成時のお知らせ
+  if (id === "ev_10kinds") setTimeout(() => flashToast("🎵 BGM「合戦の時」が通常・VSプレイで使用可能になりました！", 4500), 3600); // v4.04: アンファン・テリブル達成時のお知らせ
 }
 function getVisibleAchDefs(tab = achTab) {
   const staffUnlocked = !!achState.unlocked["staff_credit"];
@@ -1603,8 +1603,8 @@ function bgmGassenUnlocked() { return !!(achState && achState.unlocked && achSta
 function bgmRandomPool() { const pool = [0, 1, 2, 3, 4, 5]; if (bgmGassenUnlocked()) pool.push(BGM_TRACKS.findIndex(t => t.id === "gassen")); return pool; } // v4.04: ランダム選曲の候補
 function bgmMenuList() {
   const l = BGM_TRACKS.filter(t => !t.secret).map(t => ({ id: t.id, name: t.name }));
-  if (bgmKonggyoUnlocked()) l.push({ id: BGM_SECRET_ID, name: "コンギョ" });
   BGM_TRACKS.filter(t => t.secret && achState.unlocked[t.ach]).forEach(t => l.push({ id: t.id, name: t.name }));
+  if (bgmKonggyoUnlocked()) l.push({ id: BGM_SECRET_ID, name: "コンギョ" }); // v4.07: 「合戦の時」がコンギョの前に来る
   l.push({ id: "random", name: "ランダム" });
   return l;
 }
@@ -1972,72 +1972,126 @@ function ev11Update(dt) {
   // v4.06: ⑪の犬は開始20秒後から出現 (1体、40秒後に2体目)
   st.ev11DogT = (st.ev11DogT || 0) + dt;
   if (st.ev11DogT >= 20 && st.dogs.length < 2) { st.ev11DogT = 0; addDog(); st.msg = "軍用犬が現れた！"; }
-  // v4.02 ev11: CPUは脅威から逃げつつアリーナ内をうろつく (回避性能アップ)
+  // v4.07: VSサバイバルのCPUと同じ動き (力の合成+向きのなめらか化+個性)
   const cpus = st.evCpus || [];
-  const ccx = (SURV_BOX.x0 + SURV_BOX.x1) / 2, ccy = (SURV_BOX.y0 + SURV_BOX.y1) / 2; // アリーナ中央
+  const ccx = (SURV_BOX.x0 + SURV_BOX.x1) / 2, ccy = (SURV_BOX.y0 + SURV_BOX.y1) / 2;
   for (const c of cpus) {
     if (!c.alive) continue;
-    if ((c.retargetT || 0) > 0) c.retargetT -= dt;
-    // 最寄りの脅威 (見張り兵・犬・ミサイル・弾) を探す
-    let thX = 0, thY = 0, thD = 1e9, thDog = null, thDogDash = false;
-    const threat = (x, y, dog) => { const dd = Math.hypot(x - c.x, y - c.y); if (dd < thD) { thD = dd; thX = x; thY = y; thDog = dog || null; thDogDash = !!(dog && dog.mode === "dash"); } };
-    for (const o of (st.soldiers || [])) threat(o.x, o.y);
-    for (const d of (st.dogs || [])) if (d.mode === "wind" || d.mode === "dash") threat(d.x, d.y, d);
-    for (const L of (st.lights || [])) if (L.state === "fly" || L.state === "boom") threat(L.tx, L.ty);
-    for (const b of (st.bullets || [])) threat(b.x, b.y);
-    for (const p of (st.patrols || [])) threat(p.x, p.y);
-    for (const m of (st.mines || [])) threat(m.x, m.y);
-    if (thD < 320) { // v4.03: 回避の検知範囲を拡大 (230→320)
-      // v4.06: 逃げ先は0.35秒ごとに取り直す (毎フレーム取り直すと左右に震える)
-      if (c.tx == null || (c.retargetT || 0) <= 0) {
-        let fx = (c.x - thX) / (thD || 1), fy = (c.y - thY) / (thD || 1);
-        if (thDog) { // v4.06: 犬の突進は直線なので、進行方向と垂直に横へかわす
-          // v4.06: かわす向きはその犬に対して1度だけ決めて固定する (取り直すたびに変えると震える)
-          if (c.dodgeDog !== thDog) {
-            c.dodgeDog = thDog;
-            const px = -thDog.uy, py = thDog.ux;
-            const gx = ccx - c.x, gy = ccy - c.y;
+    const style = c.cpuStyle || 0;
+    const seed = c.cpuSeed || 0;
+    let ax = 0, ay = 0;
+    // アイテムへの引力 (⑪ではアイテムは出ないので普段は働かない)
+    let bestIt = null, bestD = c.cpuItemRange || 450;
+    for (const it of (st.items || [])) {
+      const d = Math.hypot(it.x - c.x, it.y - c.y);
+      let someoneMuchCloser = false;
+      if (style !== 0) for (const o of cpus) if (o !== c && o.alive && Math.hypot(it.x - o.x, it.y - o.y) + 70 < d) { someoneMuchCloser = true; break; }
+      if (!someoneMuchCloser && d < bestD) { bestD = d; bestIt = it; }
+    }
+    if (bestIt) {
+      const pull = style === 0 ? 1.35 : 0.95;
+      const bd = Math.hypot(bestIt.x - c.x, bestIt.y - c.y);
+      const bp = pull * Math.min(1, bd / 80); // v4.07: 目標に近いほど引力を弱める (向きの特異点で震えるのを防ぐ)
+      ax += (bestIt.x - c.x) * bp; ay += (bestIt.y - c.y) * bp;
+    } else {
+      // 個性の軌道: 固有の中心・半径・速さでアリーナを漂い、分散する
+      const baseCx = ccx + (c.cpuCenterShiftX || 0);
+      const cx = Math.max(SURV_BOX.x0 + 80, Math.min(SURV_BOX.x1 - 80, baseCx + Math.cos(st.elapsed * (c.cpuFreqX || 0.55) + seed) * (c.cpuOrbitRx || 200)));
+      const cy = Math.max(SURV_BOX.y0 + 36, Math.min(SURV_BOX.y1 - 36, (c.cpuLaneY || ccy) + Math.sin(st.elapsed * (c.cpuFreqY || 0.72) + seed) * (c.cpuOrbitRy || 65)));
+      const od = Math.hypot(cx - c.x, cy - c.y);
+      const op = 0.55 * Math.min(1, od / 80); // v4.07: 目標に近いほど引力を弱める (向きの特異点で震えるのを防ぐ)
+      ax += (cx - c.x) * op; ay += (cy - c.y) * op;
+    }
+    // 見張り兵からの回避 (接線方向の回り込み付き)
+    const evadeDist = [250, 220, 320, 275][style], evadeW = [2.4, 2.1, 3.4, 2.7][style];
+    for (const o of (st.soldiers || [])) {
+      const dxo = c.x - o.x, dyo = c.y - o.y, d = Math.hypot(dxo, dyo) || 1;
+      if (d < evadeDist) {
+        const side = (style % 2 === 0 ? 1 : -1) * 0.42;
+        const rx = dxo / d, ry = dyo / d;
+        ax += (rx - ry * side) * (evadeDist - d) * evadeW;
+        ay += (ry + rx * side) * (evadeDist - d) * evadeW;
+      }
+    }
+    for (const m of (st.mines || [])) {
+      const dxm = c.x - m.x, dym = c.y - m.y, d = Math.hypot(dxm, dym) || 1;
+      if (d < 115) { ax += (dxm / d) * (115 - d) * 3.5; ay += (dym / d) * (115 - d) * 3.5; }
+    }
+    for (const b of (st.bullets || [])) {
+      const dxb = c.x - b.x, dyb = c.y - b.y, d = Math.hypot(dxb, dyb) || 1;
+      if (d < 155) { ax += (dxb / d) * (155 - d) * 3.2; ay += (dyb / d) * (155 - d) * 3.2; }
+    }
+    for (const p of (st.patrols || [])) {
+      const dxp = c.x - p.x, dyp = c.y - p.y, dp = Math.hypot(dxp, dyp) || 1;
+      if (dp < 170) { ax += (dxp / dp) * (170 - dp) * 2.8; ay += (dyp / dp) * (170 - dp) * 2.8; }
+    }
+    // 犬: 構え・突進中は直線の突進を垂直にかわす (v4.06の向き固定を維持)、それ以外は通常の反発
+    let dodgeDogSeen = false;
+    for (const d of (st.dogs || [])) {
+      const dxd = c.x - d.x, dyd = c.y - d.y, dd = Math.hypot(dxd, dyd) || 1;
+      if (d.mode === "wind" || d.mode === "dash") {
+        if (dd < 280) {
+          if (c.dodgeDog !== d) {
+            c.dodgeDog = d;
+            const px = -d.uy, py = d.ux, gx = ccx - c.x, gy = ccy - c.y;
             c.dodgeSide = (px * gx + py * gy < 0) ? -1 : 1;
           }
-          fx = -thDog.uy * c.dodgeSide; fy = thDog.ux * c.dodgeSide;
-        } else { c.dodgeDog = null; c.dodgeSide = 0; }
-        // v4.06: 角に近いほど中央方向へ逃げるよう混ぜる (角に追い込まれて弱くならないように)
-        let cd = 1e9;
-        for (const [kx, ky] of [[SURV_BOX.x0, SURV_BOX.y0], [SURV_BOX.x1, SURV_BOX.y0], [SURV_BOX.x0, SURV_BOX.y1], [SURV_BOX.x1, SURV_BOX.y1]]) cd = Math.min(cd, Math.hypot(c.x - kx, c.y - ky));
-        const w = cd < 160 ? (1 - cd / 160) * 0.8 : 0;
-        if (w > 0) {
-          const gx = ccx - c.x, gy = ccy - c.y, gl = Math.hypot(gx, gy) || 1;
-          fx = fx * (1 - w) + gx / gl * w; fy = fy * (1 - w) + gy / gl * w;
-          const fl = Math.hypot(fx, fy) || 1; fx /= fl; fy /= fl;
+          dodgeDogSeen = true;
+          ax += -d.uy * c.dodgeSide * (280 - dd) * 4.0;
+          ay += d.ux * c.dodgeSide * (280 - dd) * 4.0;
         }
-        c.tx = Math.max(SURV_BOX.x0 + 50, Math.min(SURV_BOX.x1 - 50, c.x + fx * 280));
-        c.ty = Math.max(SURV_BOX.y0 + 50, Math.min(SURV_BOX.y1 - 50, c.y + fy * 280));
-        if (Math.hypot(c.tx - c.x, c.ty - c.y) < 50) { // 壁に張り付いて逃げ先が取れないときは中央へ
-          c.tx = ccx + (Math.random() - 0.5) * 160; c.ty = ccy + (Math.random() - 0.5) * 100;
-        }
-        c.retargetT = 0.35;
-      }
-    } else if (c.tx == null) {
-      c.tx = SURV_BOX.x0 + 40 + Math.random() * (SURV_BOX.x1 - SURV_BOX.x0 - 80);
-      c.ty = SURV_BOX.y0 + 30 + Math.random() * (SURV_BOX.y1 - SURV_BOX.y0 - 60);
+      } else if (dd < 180) { ax += (dxd / dd) * (180 - dd) * 3.2; ay += (dyd / dd) * (180 - dd) * 3.2; }
     }
-    const dx = c.tx - c.x, dy = c.ty - c.y, d = Math.hypot(dx, dy) || 1;
-    const step = c.sp * (thDogDash ? 1.2 : 1) * dt; // v4.06: 犬の突進中は少し速く逃げる
-    let mx = dx / d * step, my = dy / d * step;
-    // CPU同士が固まらないよう少し離れる
-    let sx = 0, sy = 0;
+    if (!dodgeDogSeen) c.dodgeDog = null;
+    for (const L of (st.lights || [])) {
+      if (L.state !== "fly") continue;
+      const dxl = c.x - L.tx, dyl = c.y - L.ty, dl = Math.hypot(dxl, dyl) || 1;
+      if (dl < L.r + 50) { ax += (dxl / dl) * (L.r + 50 - dl) * 4.2; ay += (dyl / dl) * (L.r + 50 - dl) * 4.2; }
+    }
+    // 壁際では内側へ押し戻す (角では2方向から押されるので中央へ逃げる)
+    const pad = 42;
+    if (c.x < SURV_BOX.x0 + pad) ax += (SURV_BOX.x0 + pad - c.x) * 5.0;
+    if (c.x > SURV_BOX.x1 - pad) ax -= (c.x - (SURV_BOX.x1 - pad)) * 5.0;
+    if (c.y < SURV_BOX.y0 + pad) ay += (SURV_BOX.y0 + pad - c.y) * 5.0;
+    if (c.y > SURV_BOX.y1 - pad) ay -= (c.y - (SURV_BOX.y1 - pad)) * 5.0;
+    // v4.06の角対策: 角に近いほど中央への引力を加える
+    let cd = 1e9;
+    for (const [kx, ky] of [[SURV_BOX.x0, SURV_BOX.y0], [SURV_BOX.x1, SURV_BOX.y0], [SURV_BOX.x0, SURV_BOX.y1], [SURV_BOX.x1, SURV_BOX.y1]]) cd = Math.min(cd, Math.hypot(c.x - kx, c.y - ky));
+    if (cd < 160) {
+      const cw = (1 - cd / 160) * 300, cgx = ccx - c.x, cgy = ccy - c.y, cgl = Math.hypot(cgx, cgy) || 1;
+      ax += cgx / cgl * cw; ay += cgy / cgl * cw;
+    }
+    // 他のCPU・プレイヤーと固まらないように反発 (⑪は11人なのでVSの155より狭くする)
     for (const o of cpus) {
       if (o === c || !o.alive) continue;
-      const ox = c.x - o.x, oy = c.y - o.y, od = Math.hypot(ox, oy);
-      if (od > 0 && od < 70) { sx += ox / od * (70 - od); sy += oy / od * (70 - od); }
+      const dxs = c.x - o.x, dys = c.y - o.y, ds = Math.hypot(dxs, dys) || 1;
+      if (ds < 90) { ax += (dxs / ds) * (90 - ds) * 2.2; ay += (dys / ds) * (90 - ds) * 2.2; }
     }
-    if (sx || sy) { mx += sx * dt * 2; my += sy * dt * 2; }
-    const md = Math.hypot(mx, my);
-    if (md > 0) { const k = Math.min(1, step * 1.2 / md); c.x += mx * k; c.y += my * k; }
-    if (d <= step) { c.x = c.tx; c.y = c.ty; c.tx = null; c.ty = null; }
-    c.x = Math.max(SURV_BOX.x0 + 16, Math.min(SURV_BOX.x1 - 16, c.x));
-    c.y = Math.max(SURV_BOX.y0 + 16, Math.min(SURV_BOX.y1 - 16, c.y));
-    c.face = dx > 0 ? 1 : -1;
+    { const dxs = c.x - st.x, dys = c.y - st.y, ds = Math.hypot(dxs, dys) || 1;
+      if (ds < 90) { ax += (dxs / ds) * (90 - ds) * 1.5; ay += (dys / ds) * (90 - ds) * 1.5; } }
+    // 向きをなめらかに変える (角度ベース: ベクトル補間だと目標が反転したときに長さが潰れて向きが暴れる)
+    // v4.07: 力がほぼ釣り合って向きが定まらないときは前の向きを保つ (ノイズで震えるのを防ぐ)
+    const al = Math.hypot(ax, ay) || 1;
+    if (al >= 60) {
+      const ta = Math.atan2(ay, ax);
+      let ca = Math.atan2(c.cpuDirY || 0, c.cpuDirX || 1);
+      let da = ta - ca;
+      while (da > Math.PI) da -= Math.PI * 2;
+      while (da < -Math.PI) da += Math.PI * 2;
+      const maxTurn = 7.0 * dt; // 1秒で約400度まで回れる (犬の構え0.5秒でほぼ振り向ける)
+      da = Math.max(-maxTurn, Math.min(maxTurn, da));
+      ca += da;
+      c.cpuDirX = Math.cos(ca); c.cpuDirY = Math.sin(ca);
+    }
+    const step = c.sp * dt;
+    let mx = c.cpuDirX * step, my = c.cpuDirY * step;
+    // 犬の突進中は少し速く逃げる (v4.06)
+    let dashDog = false;
+    for (const d of (st.dogs || [])) if (d.mode === "dash" && Math.hypot(c.x - d.x, c.y - d.y) < 320) { dashDog = true; break; }
+    if (dashDog) { mx *= 1.2; my *= 1.2; }
+    c.x = Math.max(SURV_BOX.x0 + 16, Math.min(SURV_BOX.x1 - 16, c.x + mx));
+    c.y = Math.max(SURV_BOX.y0 + 16, Math.min(SURV_BOX.y1 - 16, c.y + my));
+    if (Math.abs(mx) > 0.05) c.face = mx > 0 ? 1 : -1;
     c.walk += dt * 14; c.moving = true;
   }
 }
@@ -2242,7 +2296,14 @@ function evSetupStart() {
         name: "ライバル", skin, // v4.03: ⑪敵の名前に数字を付けない
         x: SURV_BOX.x0 + 60 + (i % 5) * 170, y: SURV_BOX.y0 + 50 + Math.floor(i / 5) * 130,
         face: 1, walk: Math.random() * 6, moving: true, alive: true,
-        target: 1, sp: 280 + Math.random() * 100, laps: 0, seed: Math.random() * 100, tx: null, ty: null, retargetT: 0, dodgeDog: null, dodgeSide: 0 // v4.03: CPUの速度アップ (280〜380)
+        target: 1, sp: 280 + Math.random() * 100, laps: 0, seed: Math.random() * 100, tx: null, ty: null, // v4.03: CPUの速度アップ (280〜380)
+        // v4.07: VSサバイバルのCPUと同じ個性 (0:アイテムハンター 1:中央重視 2:回避重視 3:外周・遊撃型)
+        cpuDirX: 1, cpuDirY: 0, cpuSeed: i * 47.7 + Math.random() * 20, cpuStyle: i % 4,
+        cpuLaneY: F.y0 + 36 + ((i * 0.27 + 0.14) % 0.78) * (F.y1 - F.y0 - 72),
+        cpuCenterShiftX: (i % 5 - 2) * 155,
+        cpuOrbitRx: 140 + (i % 3) * 95, cpuOrbitRy: 50 + ((i + 1) % 3) * 30,
+        cpuFreqX: 0.42 + (i % 4) * 0.19, cpuFreqY: 0.56 + ((i + 2) % 4) * 0.18,
+        cpuItemRange: [640, 260, 380, 460][i % 4], dodgeDog: null, dodgeSide: 0
       });
     }
     // v4.01 ev11: アリーナ開始時の敵 (地雷4・上下兵2)
@@ -3238,7 +3299,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.06", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.07", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
