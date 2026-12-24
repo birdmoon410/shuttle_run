@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.04</title>
+<title>板門店 シャトルラン v4.05</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -3206,7 +3206,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.04", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.05", W - 16, titleView === "root" ? 28 : 76);
 
     if (titleView === "root") {
       g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
@@ -3238,23 +3238,43 @@ function draw() {
     if (titleView === "event") {
       g.textAlign = "center"; g.fillStyle = "#ffd84a"; g.font = "bold 20px monospace"; g.fillText("イベント脱北", W / 2, 100);
       const bw = 200, bh = 110, gap = 24;
+      let foc = null; // v4.05: 選んでいるカードを後で大きく描く
       for (let i = 0; i < 5; i++) {
         const idx = evScroll + i; if (idx >= EV_COUNT) break;
         const e2 = evItemAt(idx), x = 60 + i * (bw + gap), y = 140, focused = evCursor === idx, locked = e2 ? evIsLocked(e2) : false, isBack = !e2;
+        if (focused) { foc = { e2, x, locked, isBack }; continue; }
         const cleared = e2 ? !!achState.unlocked["ev" + e2.id] : false; // v4.04: クリア済みは枠色を変える
-        g.fillStyle = locked ? "#161922" : (focused ? "#1f6f3b" : "#1e2432"); g.strokeStyle = focused ? "#ffe04a" : (locked ? "#556" : (cleared ? "#4eff8a" : "#556")); g.lineWidth = focused ? 4 : 2;
+        g.fillStyle = locked ? "#161922" : "#1e2432"; g.strokeStyle = locked ? "#556" : (cleared ? "#4eff8a" : "#556"); g.lineWidth = 2;
         g.fillRect(x, y, bw, bh);
         if (isBack) {
-          g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("← もどる", x + bw / 2, y + 62);
+          g.fillStyle = "#9aa8c7"; g.font = "bold 18px monospace"; g.textAlign = "center"; g.fillText("← もどる", x + bw / 2, y + 62);
         } else if (locked) {
           g.fillStyle = "#778"; g.font = "bold 18px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[idx - 1], x + 10, y + 24);
           g.fillStyle = "#778"; g.font = "bold 16px monospace"; g.textAlign = "center"; g.fillText("???", x + bw / 2, y + 66);
         } else {
           evDrawShot(x + 4, y + 4, bw - 8, bh - 8, e2.id); // v4.04: タイトルの代わりにプレイ中のゲーム画面 (画像があれば evN.png、無ければプレビュー描画)
           g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(x + 4, y + 4, 36, 24); // v4.04: 数字はスクリーンショットの左上
-          g.fillStyle = focused ? "#ffe04a" : "#fff"; g.font = "bold 17px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[idx - 1], x + 10, y + 23);
+          g.fillStyle = "#fff"; g.font = "bold 17px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[idx - 1], x + 10, y + 23);
         }
         g.strokeRect(x, y, bw, bh);
+      }
+      if (foc) { // v4.05: 選んでいるイベントのカードを1.35倍で大きく表示 (影付きで手前に飛び出す)
+        const nw = Math.round(bw * 1.35), nh = Math.round(bh * 1.35);
+        const nx = Math.round(foc.x + bw / 2 - nw / 2), ny = Math.round(140 + bh / 2 - nh / 2);
+        g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(nx + 7, ny + 9, nw, nh);
+        g.fillStyle = foc.locked ? "#161922" : "#1f6f3b"; g.strokeStyle = "#ffe04a"; g.lineWidth = 5;
+        g.fillRect(nx, ny, nw, nh);
+        if (foc.isBack) {
+          g.fillStyle = "#ffe04a"; g.font = "bold 22px monospace"; g.textAlign = "center"; g.fillText("← もどる", nx + nw / 2, ny + nh / 2 + 8);
+        } else if (foc.locked) {
+          g.fillStyle = "#778"; g.font = "bold 20px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[evCursor - 1], nx + 12, ny + 28);
+          g.fillStyle = "#778"; g.font = "bold 20px monospace"; g.textAlign = "center"; g.fillText("???", nx + nw / 2, ny + nh / 2 + 8);
+        } else {
+          evDrawShot(nx + 5, ny + 5, nw - 10, nh - 10, foc.e2.id);
+          g.fillStyle = "rgba(0,0,0,.65)"; g.fillRect(nx + 5, ny + 5, 44, 28);
+          g.fillStyle = "#ffe04a"; g.font = "bold 20px monospace"; g.textAlign = "left"; g.fillText(EV_NUM[evCursor - 1], nx + 12, ny + 27);
+        }
+        g.strokeRect(nx, ny, nw, nh);
       }
       const sel = evItemAt(evCursor), selLocked = sel ? evIsLocked(sel) : false;
       g.fillStyle = "#1e2432"; g.strokeStyle = "#4eff8a"; g.lineWidth = 2;
