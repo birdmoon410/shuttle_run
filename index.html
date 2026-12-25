@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.09</title>
+<title>板門店 シャトルラン v4.10</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2371,6 +2371,7 @@ function unlockKonggyo() { unlockSecretSong("konggyo_song", "🎵", "攻撃戦�
 function unlockSovietSong() { unlockSecretSong("soviet_song", "🚩", "社会主義者", "ソ連国歌"); }
 let ussrBuf = "";
 addEventListener("keydown", e => {
+  if (!splashDone) return; // v4.10: タイトル画面でキーを押すまではホーム画面を操作できない (閉じるキー自体は skipIntro が処理する)
   const k = e.key.toLowerCase();
   if (document.getElementById("credits-modal").classList.contains("open")) {
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCredits(); }
@@ -2604,6 +2605,7 @@ addEventListener("keyup", e => {
 });
 addEventListener("blur", () => { dir.l = dir.r = dir.u = dir.d = 0; keyC = false; keyO = false; keyY = false; });
 cv.addEventListener("pointerdown", e => {
+  if (!splashDone) return; // v4.10: タイトル画面でキーを押すまではホーム画面を操作できない
   const olEntryOpen = document.getElementById("online-entry-modal").classList.contains("open");
   if (OL.active || olEntryOpen) return;
   const r = cv.getBoundingClientRect();
@@ -3009,17 +3011,21 @@ function drawFx() {
     g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center";
     g.fillText("※このゲームはフィクションです。", W / 2, H / 2); g.restore();
   }
-  if (introDone && !splashDone) { // v4.09: ホーム画像スプラッシュ (何かキー/クリックでホーム画面へ)
+  if (introDone && !splashDone) { // v4.09: ホーム画像スプラッシュ (何かキー/クリックでホーム画面へ) / v4.10: home.png はキャンバスいっぱいに拡大
     g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
-    const him = (homeImg.complete && homeImg.naturalWidth > 0) ? homeImg : ((titleImg.complete && titleImg.naturalWidth > 0) ? titleImg : null);
-    if (him) {
-      const sc = Math.min(1120 / him.naturalWidth, 320 / him.naturalHeight);
-      const iw = him.naturalWidth * sc, ih = him.naturalHeight * sc;
-      g.drawImage(him, W / 2 - iw / 2, 185 - ih / 2, iw, ih);
+    if (homeImg.complete && homeImg.naturalWidth > 0) {
+      const sc = Math.max(W / homeImg.naturalWidth, H / homeImg.naturalHeight); // キャンバスいっぱい (はみ出しは切る)
+      const iw = homeImg.naturalWidth * sc, ih = homeImg.naturalHeight * sc;
+      g.drawImage(homeImg, W / 2 - iw / 2, H / 2 - ih / 2, iw, ih);
+    } else if (titleImg.complete && titleImg.naturalWidth > 0) { // フォールバックの title.png は全体表示のまま
+      const sc = Math.min(1120 / titleImg.naturalWidth, 320 / titleImg.naturalHeight);
+      const iw = titleImg.naturalWidth * sc, ih = titleImg.naturalHeight * sc;
+      g.drawImage(titleImg, W / 2 - iw / 2, 185 - ih / 2, iw, ih);
     } else {
       g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.textAlign = "center"; g.fillText("板門店 シャトルラン", W / 2, 185);
     }
-    g.fillStyle = "#999"; g.font = "13px monospace"; g.textAlign = "center"; g.fillText("何かキーを押してください", W / 2, H - 24);
+    g.font = "13px monospace"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText("何かキーを押してください", W / 2, H - 24);
+    g.fillStyle = "#fff"; g.fillText("何かキーを押してください", W / 2, H - 24);
   }
   if (st.fxFlash > 0) { g.fillStyle = "rgba(255,255,255," + Math.min(1, st.fxFlash / 0.45) + ")"; g.fillRect(0, 0, W, H); }
   if (st.mode === "play" && st.nearGoalT > 0) {
@@ -3087,6 +3093,7 @@ function drawFx() {
   }
 }
 function draw() {
+  if (!splashDone) { g.fillStyle = "#000"; g.fillRect(0, 0, W, H); return; } // v4.10: タイトル画面でキーを押すまではホーム画面を表示しない (フィクションのフェードで透けて見えるのを防ぐ)
   const stunBlinkOff = st.stunT > 0 && st.stunT <= 1 && Math.floor(performance.now() / 80) % 2 === 1;
   const hideTitleBg = st.mode === "title" && titleView === "game";
   g.fillStyle = "#8f8f88"; g.fillRect(0, 0, W, H);
@@ -3324,7 +3331,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.09", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.10", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
 
     if (titleView === "root") { // v4.08: タイル式メニュー (黒背景+グリッド、4タイル、下に説明バー)
       g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
@@ -3332,7 +3339,7 @@ function draw() {
       for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
       for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.09", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.10", W - 16, 22);
       const rootLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const rootGear = (cx, cy, r, n) => { // 設定タイルの歯車
         g.fillStyle = "#7d7d7d";
@@ -3373,7 +3380,7 @@ function draw() {
     }
     if (titleView === "game") { // v4.09: ホーム画面同様のタイル式メニュー
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定　Esc: ホームへ", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.09", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.10", W - 16, 22);
       const gameLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const gameTrophy = (x, y, col) => { // ランキングタイルのトロフィー (実績タイルと同形)
         g.fillStyle = col;
