@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.10</title>
+<title>板門店 シャトルラン v4.11</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -157,6 +157,7 @@
 
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
 <audio id="bgm-audio2" loop preload="none"></audio>
+<audio id="menu-audio" src="Agent.mp3" loop preload="auto"></audio>
 <audio id="credits-audio" preload="none"></audio>
 <audio id="caught-audio" preload="auto">
   <source src="first_song">
@@ -1209,7 +1210,7 @@ document.getElementById("set-wipe-btn").addEventListener("click", () => {
 let isMuted = false;
 function toggleMute() {
   isMuted = !isMuted;
-  ["bgm-audio", "bgm-audio2", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
+  ["bgm-audio", "bgm-audio2", "menu-audio", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.muted = isMuted;
   });
@@ -1588,6 +1589,18 @@ function playExplosion() {
 }
 
 const bgmAudio = document.getElementById("bgm-audio");
+const menuAudio = document.getElementById("menu-audio"); // v4.11: メニュー選択画面のBGM (Agent.mp3)
+let menuBgmTryT = 0; // v4.11: 再生リトライの間隔制御 (ファイル未配置時に毎フレーム play() を呼ばないため)
+function updateMenuBgm() { // v4.11: メニュー選択画面では Agent.mp3 を流し、それ以外では止める
+  if (!menuAudio) return;
+  if (st.mode === "title" && splashDone) {
+    if (menuAudio.paused && performance.now() - menuBgmTryT > 1000) {
+      menuBgmTryT = performance.now();
+      menuAudio.volume = 0.04; menuAudio.muted = isMuted;
+      menuAudio.play().catch(() => {});
+    }
+  } else if (!menuAudio.paused) menuAudio.pause();
+}
 let bgmTimer = null, bgmStep = 0, bgmRate = 1.0;
 let reviveMusicLoop = false;
 // 選べるBGM（0=デフォルト＝チップ版コンギョ）。Cキーを押しながら開始した時は、選択に関わらずCキー曲(mp3のコンギョ)に固定
@@ -2701,6 +2714,7 @@ cv.addEventListener("pointerdown", e => {
 function toggleFs() { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => {}); }
 
 function update(dt) {
+  updateMenuBgm(); // v4.11: メニュー選択画面のBGM (Agent.mp3) を同期
   if (!introDone) { // v4.03: オープニング演出 (約1.8秒表示→約0.6秒フェード)
     if (!introPon) { introPon = true; sound(880, 0.15); }
     introT += dt;
@@ -3024,8 +3038,6 @@ function drawFx() {
     } else {
       g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.textAlign = "center"; g.fillText("板門店 シャトルラン", W / 2, 185);
     }
-    g.font = "13px monospace"; g.textAlign = "center"; g.lineWidth = 4; g.strokeStyle = "#000"; g.strokeText("何かキーを押してください", W / 2, H - 24);
-    g.fillStyle = "#fff"; g.fillText("何かキーを押してください", W / 2, H - 24);
   }
   if (st.fxFlash > 0) { g.fillStyle = "rgba(255,255,255," + Math.min(1, st.fxFlash / 0.45) + ")"; g.fillRect(0, 0, W, H); }
   if (st.mode === "play" && st.nearGoalT > 0) {
@@ -3331,7 +3343,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.10", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.11", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
 
     if (titleView === "root") { // v4.08: タイル式メニュー (黒背景+グリッド、4タイル、下に説明バー)
       g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
@@ -3339,7 +3351,7 @@ function draw() {
       for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
       for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.10", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.11", W - 16, 22);
       const rootLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const rootGear = (cx, cy, r, n) => { // 設定タイルの歯車
         g.fillStyle = "#7d7d7d";
@@ -3380,7 +3392,7 @@ function draw() {
     }
     if (titleView === "game") { // v4.09: ホーム画面同様のタイル式メニュー
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定　Esc: ホームへ", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.10", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.11", W - 16, 22);
       const gameLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const gameTrophy = (x, y, col) => { // ランキングタイルのトロフィー (実績タイルと同形)
         g.fillStyle = col;
