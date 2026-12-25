@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.07</title>
+<title>板門店 シャトルラン v4.09</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -21,7 +21,7 @@
   :fullscreen .np.sm .np-fav { width:auto; height:50px; }
   :fullscreen p, :fullscreen #controls { display:none; }
   #rank-modal {
-    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    display:none; position:fixed; inset:0; background:#000; background-image:linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px); background-size:40px 40px;
     align-items:center; justify-content:center; z-index:20;
   }
   #rank-modal.open { display:flex; }
@@ -42,7 +42,7 @@
   button.danger { background:#5a1f1f; border-color:#b54444; }
   button.danger:hover { background:#7a2929; }
   #ach-modal {
-    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    display:none; position:fixed; inset:0; background:#000; background-image:linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px); background-size:40px 40px;
     align-items:center; justify-content:center; z-index:22;
   }
   #ach-modal.open { display:flex; }
@@ -100,7 +100,7 @@
   .eq-badge { margin-left:auto; font-size:11px; font-weight:bold; color:#222; background:#ffd84a; border-radius:999px; padding:2px 8px; white-space:nowrap; }
   .eq-cat { font-size:10px; color:#63b3ed; border:1px solid #63b3ed; border-radius:4px; padding:0 4px; margin-left:6px; }
   #set-modal {
-    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    display:none; position:fixed; inset:0; background:#000; background-image:linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px); background-size:40px 40px;
     align-items:center; justify-content:center; z-index:24;
   }
   #set-modal.open { display:flex; }
@@ -116,7 +116,7 @@
   .set-row:last-child { border-bottom:none; }
   .key-btn { min-width:110px; font-weight:bold; }
   .key-btn.waiting { background:#d97706; border-color:#ffe04a; color:#fff; }
-  #credits-modal { display:none; position:fixed; inset:0; background:#000; z-index:26; align-items:center; justify-content:center; overflow:hidden; font-family:monospace; color:#fff; text-align:center; }
+  #credits-modal { display:none; position:fixed; inset:0; background:#000; background-image:linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px); background-size:40px 40px; z-index:26; align-items:center; justify-content:center; overflow:hidden; font-family:monospace; color:#fff; text-align:center; }
   #credits-modal.open { display:flex; }
   #credits-roll { animation:creditsroll 36s linear forwards; padding:0 16px; }
   @keyframes creditsroll { from { transform:translateY(75vh); } to { transform:translateY(0); } }
@@ -132,7 +132,7 @@
     z-index:30; display:none; box-shadow:0 4px 16px rgba(0,0,0,.6);
   }
   #online-entry-modal {
-    display:none; position:fixed; inset:0; background:rgba(10,12,18,.86);
+    display:none; position:fixed; inset:0; background:#000; background-image:linear-gradient(#262626 1px, transparent 1px), linear-gradient(90deg, #262626 1px, transparent 1px); background-size:40px 40px;
     align-items:center; justify-content:center; z-index:26;
   }
   #online-entry-modal.open { display:flex; }
@@ -1013,19 +1013,20 @@ const RANK_MAX = 5;
 let gameMode = "normal";
 const MODE_LIST = ["normal", "noitem", "endless"];
 let titleView = "root";
-let introT = 0, introDone = false, introPon = false; // v4.03: オープニング (黒背景+フィクション注意書き)
+let introT = 0, introDone = false, introPon = false, splashDone = false; // v4.03: オープニング (黒背景+フィクション注意書き) / v4.09: ホーム画像スプラッシュ
 setTimeout(() => { try { bgmPreload(bgmChoiceIdx()); } catch (e) {} }, 0);
 let rootCursor = 0;
-const ROOT_MENU_RECTS = [
-  { idx: 0, x: W / 2 - 440, y: 185, w: 205, h: 110, label: "シングル脱北", sub: "1人プレイ・記録" },
-  { idx: 1, x: W / 2 - 215, y: 185, w: 205, h: 110, label: "VS脱北",       sub: "最大4人オンライン/CPU" },
-  { idx: 2, x: W / 2 + 10,  y: 185, w: 205, h: 110, label: "実績",         sub: "達成記録を確認" },
-  { idx: 3, x: W / 2 + 235, y: 185, w: 205, h: 110, label: "設定",         sub: "音量・キー・データ管理" }
+const ROOT_MENU_RECTS = [ // v4.08: タイル式メニュー (画像のレイアウト)
+  { idx: 0, x: 16,  y: 36,  w: 544, h: 294, label: "ひとりで脱北", desc: "通常プレイもイベントも　ひとりでじっくり脱北" },
+  { idx: 1, x: 576, y: 36,  w: 608, h: 139, label: "VS脱北",       desc: "オンラインにつないで　友達とワイワイ脱北" },
+  { idx: 2, x: 576, y: 191, w: 296, h: 139, label: "実績",         desc: "達成した実績はここから　プロフィール設定もここから" },
+  { idx: 3, x: 888, y: 191, w: 296, h: 139, label: "設定",         desc: "キーバインドと音量設定など　データ削除は慎重に" }
 ];
-const GAME_MENU_RECTS = [
-  { idx: 0, x: W / 2 - 330, y: 185, w: 205, h: 110, label: "通常脱北", sub: "通常・ノーアイテム・エンドレス" },
-  { idx: 1, x: W / 2 - 105, y: 185, w: 205, h: 110, label: "イベント脱北", sub: "設定されたシチュエーションで遊ぶ" },
-  { idx: 2, x: W / 2 + 120, y: 185, w: 205, h: 110, label: "もどる", sub: "タイトルへ" }
+const GAME_MENU_RECTS = [ // v4.09: ホーム画面同様のタイル式 (ランキング追加)
+  { idx: 0, x: 16,  y: 36,  w: 544, h: 294, label: "通常脱北", desc: "通常脱北で練習、ノーアイテム・エンドレスで腕試し！" },
+  { idx: 1, x: 576, y: 36,  w: 608, h: 139, label: "イベント脱北", desc: "いつもと違うちょっとカオスな脱北を楽しむ" },
+  { idx: 2, x: 576, y: 191, w: 296, h: 139, label: "ランキング", desc: "各モードのランキングを確認する" },
+  { idx: 3, x: 888, y: 191, w: 296, h: 139, label: "もどる", desc: "ホーム画面にもどります" }
 ];
 let titleCursor = 0;
 let endCursor = 0;
@@ -1256,6 +1257,7 @@ const evImgWake = new Image(); evImgWake.src = "wake.png"; // v4.03: ⑫の犬�
 const evImgFack = new Image(); evImgFack.src = "fack.png";
 const evImgBoy = new Image(); evImgBoy.src = "boy.png";
 const titleImg = new Image(); titleImg.src = "title.png"; // v4.04: タイトルロゴ (無ければ文字表示にフォールバック)
+const homeImg = new Image(); homeImg.src = "home.png"; // v4.09: ホーム画像 (無ければ title.png → 文字にフォールバック)
 function evDrawImg(img, x, y, h, face) {
   if (!img || !img.complete || !img.naturalWidth) return false;
   const w = h * (img.naturalWidth / img.naturalHeight);
@@ -1532,11 +1534,15 @@ function ensureAudio() {
 }
 addEventListener("pointerdown", ensureAudio, true);
 addEventListener("keydown", ensureAudio, true);
-function skipIntro(e) { // v4.03: オープニングをスペース/Enter/クリックでスキップ
-  if (introDone) return;
-  if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return;
-  introDone = true;
+function skipIntro(e) { // v4.03: オープニングをスペース/Enter/クリックでスキップ / v4.09: その後のホーム画像は任意のキー/クリックで閉じる
+  if (!introDone) {
+    if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return;
+    introDone = true;
+  } else if (!splashDone) {
+    splashDone = true; // ホーム画像→ホーム画面 (押したキーはメニューに届かないよう止める)
+  } else return;
   if (e.type === "keydown") { e.preventDefault(); e.stopPropagation(); }
+  else e.stopPropagation(); // v4.09: クリックもタイルを押さないよう止める (v4.03のクリック抜けも修正)
 }
 addEventListener("keydown", skipIntro, true);
 addEventListener("pointerdown", skipIntro, true);
@@ -2461,9 +2467,11 @@ addEventListener("keydown", e => {
     return;
   }
   if (st.mode === "title") {
-    if (titleView === "root") {
-      if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") { e.preventDefault(); rootCursor = (rootCursor + 3) % 4; sound(520, 0.04); return; }
-      if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") { e.preventDefault(); rootCursor = (rootCursor + 1) % 4; sound(520, 0.04); return; }
+    if (titleView === "root") { // v4.08: タイル配置に合わせた2D移動 (端では止まる)
+      if (k === "arrowleft" || k === "a") { e.preventDefault(); const nx = [0, 0, 0, 2][rootCursor]; if (nx !== rootCursor) { rootCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowright" || k === "d") { e.preventDefault(); const nx = [1, 1, 3, 3][rootCursor]; if (nx !== rootCursor) { rootCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowup" || k === "w") { e.preventDefault(); const nx = [0, 1, 1, 1][rootCursor]; if (nx !== rootCursor) { rootCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowdown" || k === "s") { e.preventDefault(); const nx = [2, 2, 2, 3][rootCursor]; if (nx !== rootCursor) { rootCursor = nx; sound(520, 0.04); } return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (rootCursor === 0) { titleView = "game"; gameCursor = 0; sound(660, 0.06); }
@@ -2474,14 +2482,17 @@ addEventListener("keydown", e => {
       }
       return;
     }
-    if (titleView === "game") {
+    if (titleView === "game") { // v4.09: タイル配置に合わせた2D移動 (端では止まる)
       if (k === "escape") { titleView = "root"; sound(440, 0.05); return; }
-      if (k === "arrowleft" || k === "a" || k === "arrowup" || k === "w") { e.preventDefault(); gameCursor = (gameCursor + 2) % 3; sound(520, 0.04); return; }
-      if (k === "arrowright" || k === "d" || k === "arrowdown" || k === "s") { e.preventDefault(); gameCursor = (gameCursor + 1) % 3; sound(520, 0.04); return; }
+      if (k === "arrowleft" || k === "a") { e.preventDefault(); const nx = [0, 0, 0, 2][gameCursor]; if (nx !== gameCursor) { gameCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowright" || k === "d") { e.preventDefault(); const nx = [1, 1, 3, 3][gameCursor]; if (nx !== gameCursor) { gameCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowup" || k === "w") { e.preventDefault(); const nx = [0, 1, 1, 1][gameCursor]; if (nx !== gameCursor) { gameCursor = nx; sound(520, 0.04); } return; }
+      if (k === "arrowdown" || k === "s") { e.preventDefault(); const nx = [2, 2, 2, 3][gameCursor]; if (nx !== gameCursor) { gameCursor = nx; sound(520, 0.04); } return; }
       if (e.key === " " || e.key === "Enter") {
         e.preventDefault();
         if (gameCursor === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
         else if (gameCursor === 1) { titleView = "event"; evCursor = 1; evScroll = 0; sound(660, 0.06); }
+        else if (gameCursor === 2) { openRankModal(gameMode); }
         else { titleView = "root"; sound(440, 0.05); }
         return;
       }
@@ -2627,6 +2638,7 @@ cv.addEventListener("pointerdown", e => {
         gameCursor = rb.idx;
         if (rb.idx === 0) { ev = null; titleView = "single"; titleCursor = 2; sound(660, 0.06); }
         else if (rb.idx === 1) { titleView = "event"; evCursor = 1; evScroll = 0; sound(660, 0.06); }
+        else if (rb.idx === 2) { openRankModal(gameMode); }
         else { titleView = "root"; sound(440, 0.05); }
         return;
       }
@@ -2997,6 +3009,18 @@ function drawFx() {
     g.fillStyle = "#fff"; g.font = "bold 22px monospace"; g.textAlign = "center";
     g.fillText("※このゲームはフィクションです。", W / 2, H / 2); g.restore();
   }
+  if (introDone && !splashDone) { // v4.09: ホーム画像スプラッシュ (何かキー/クリックでホーム画面へ)
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    const him = (homeImg.complete && homeImg.naturalWidth > 0) ? homeImg : ((titleImg.complete && titleImg.naturalWidth > 0) ? titleImg : null);
+    if (him) {
+      const sc = Math.min(1120 / him.naturalWidth, 320 / him.naturalHeight);
+      const iw = him.naturalWidth * sc, ih = him.naturalHeight * sc;
+      g.drawImage(him, W / 2 - iw / 2, 185 - ih / 2, iw, ih);
+    } else {
+      g.fillStyle = "#fff"; g.font = "bold 38px monospace"; g.textAlign = "center"; g.fillText("板門店 シャトルラン", W / 2, 185);
+    }
+    g.fillStyle = "#999"; g.font = "13px monospace"; g.textAlign = "center"; g.fillText("何かキーを押してください", W / 2, H - 24);
+  }
   if (st.fxFlash > 0) { g.fillStyle = "rgba(255,255,255," + Math.min(1, st.fxFlash / 0.45) + ")"; g.fillRect(0, 0, W, H); }
   if (st.mode === "play" && st.nearGoalT > 0) {
     const a = Math.min(1, st.nearGoalT / 0.8);
@@ -3286,12 +3310,13 @@ function draw() {
   g.fillStyle = "#fff"; g.font = "bold 56px monospace";
   if (st.mode === "ready") g.fillText(Math.ceil(st.cd), W / 2, 175);
   if (st.mode === "title") {
-    g.fillStyle = "rgba(16, 20, 28, 0.84)";
-    if (titleView === "root") g.fillRect(0, 0, W, H);
-    else if (titleView === "game") { g.fillStyle = "rgba(0,0,0,.78)"; g.fillRect(0, 0, W, 56); g.fillStyle = "rgba(16, 20, 28, 0.84)"; g.fillRect(0, 56, W, H - 56); } // v4.02修正: ゲーム選択画面は上部の帯を黒く残し、文字なし
-    else g.fillRect(0, 56, W, H - 56);
+    // v4.09: メニュー選択画面は基本的に黒+グリッド背景 (v4.02の帯・グレー背景は廃止)
+    g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+    g.strokeStyle = "#262626"; g.lineWidth = 1;
+    for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
+    for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
     g.textAlign = "center"; g.fillStyle = "#fff"; g.font = "bold 38px monospace";
-    if (titleView !== "event") { // v4.04: タイトル文字の部分に title.png を表示 (無ければ文字)
+    if (titleView !== "event" && titleView !== "root" && titleView !== "game") { // v4.04: タイトル文字の部分に title.png を表示 (無ければ文字) / v4.08: ルートはタイルUIのためタイトル非表示 / v4.09: ゲーム選択もタイルUIのため非表示
       if (titleImg.complete && titleImg.naturalWidth > 0) {
         // v4.04修正: タイトル画像を拡大 (高さ64→96、幅上限760→1000)。下端は122のままにして下の文字と被らないよう上に伸ばす
         let th = 96, tw = th * (titleImg.naturalWidth / titleImg.naturalHeight);
@@ -3299,33 +3324,90 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game") g.fillText("v4.07", W - 16, titleView === "root" ? 28 : 76);
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.09", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
 
-    if (titleView === "root") {
-      g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("プレイするモードを選んでください", W / 2, 158);
+    if (titleView === "root") { // v4.08: タイル式メニュー (黒背景+グリッド、4タイル、下に説明バー)
+      g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
+      g.strokeStyle = "#262626"; g.lineWidth = 1;
+      for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
+      for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
+      g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定", 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.09", W - 16, 22);
+      const rootLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+      const rootGear = (cx, cy, r, n) => { // 設定タイルの歯車
+        g.fillStyle = "#7d7d7d";
+        for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.save(); g.translate(cx, cy); g.rotate(a); g.fillRect(-r * 0.14, -r * 1.22, r * 0.28, r * 0.24); g.restore(); }
+        g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+        g.fillStyle = "#c2c2c2"; g.beginPath(); g.arc(cx, cy, r * 0.42, 0, Math.PI * 2); g.fill();
+      };
       for (const rb of ROOT_MENU_RECTS) {
         const focused = rootCursor === rb.idx;
-        g.fillStyle = focused ? (rb.idx === 0 ? "#1f6f3b" : (rb.idx === 1 ? "#2b6cb0" : (rb.idx === 2 ? "#2f6b47" : "#4a5568"))) : "#1e2432";
-        g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
-        g.fillRect(rb.x, rb.y, rb.w, rb.h); g.strokeRect(rb.x, rb.y, rb.w, rb.h);
-        g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 22px monospace"; g.fillText((focused ? "▶ " : "") + rb.label, rb.x + rb.w / 2, rb.y + 48);
-        g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "12px monospace"; g.fillText(rb.sub, rb.x + rb.w / 2, rb.y + 78);
+        g.fillStyle = ["#f2f2c8", "#e02020", "#46d146", "#c2c2c2"][rb.idx]; g.fillRect(rb.x, rb.y, rb.w, rb.h);
+        if (rb.idx === 0) { // ひとりで脱北: 人のシルエット
+          g.fillStyle = "#8a8a48";
+          g.beginPath(); g.arc(rb.x + 272, rb.y + 112, 60, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse(rb.x + 272, rb.y + 294, 118, 106, 0, Math.PI, 0); g.fill();
+          rootLabel("ひとりで脱北", rb.x + 272, rb.y + 270, "bold 34px monospace", "#ffe14a");
+        } else if (rb.idx === 1) { // VS脱北: 4人のシルエット
+          g.fillStyle = "#8a1010";
+          for (let i = 0; i < 4; i++) { const px = rb.x + 105 + i * 132; g.beginPath(); g.arc(px, rb.y + 56, 36, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(px, rb.y + 139, 58, 62, 0, Math.PI, 0); g.fill(); }
+          rootLabel("VS脱北", rb.x + 424, rb.y + 122, "bold 30px monospace", "#ff9fb2");
+        } else if (rb.idx === 2) { // 実績: トロフィー
+          g.fillStyle = "#1e8e1e";
+          g.beginPath(); g.moveTo(rb.x + 83, rb.y + 14); g.lineTo(rb.x + 213, rb.y + 14); g.lineTo(rb.x + 193, rb.y + 66); g.lineTo(rb.x + 103, rb.y + 66); g.closePath(); g.fill();
+          g.strokeStyle = "#1e8e1e"; g.lineWidth = 9;
+          g.beginPath(); g.arc(rb.x + 81, rb.y + 41, 18, Math.PI / 2, Math.PI * 3 / 2); g.stroke();
+          g.beginPath(); g.arc(rb.x + 215, rb.y + 41, 18, -Math.PI / 2, Math.PI / 2); g.stroke();
+          g.fillRect(rb.x + 141, rb.y + 66, 14, 26); g.fillRect(rb.x + 113, rb.y + 92, 70, 12);
+          rootLabel("実績", rb.x + 148, rb.y + 127, "bold 28px monospace", "#c8f7c8");
+        } else { // 設定: 歯車
+          rootGear(rb.x + 62, rb.y + 54, 38, 8); rootGear(rb.x + 222, rb.y + 89, 32, 8); rootGear(rb.x + 32, rb.y + 114, 20, 8);
+          rootLabel("設定", rb.x + 148, rb.y + 127, "bold 28px monospace", "#fff");
+        }
+        g.strokeStyle = focused ? "#ffe04a" : "#111"; g.lineWidth = focused ? 5 : 2; g.strokeRect(rb.x, rb.y, rb.w, rb.h);
       }
-      g.fillStyle = "#bbb"; g.font = "13px monospace"; g.fillText("W/A/S/D・矢印キー: 選択　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 18);
+      g.fillStyle = "#fff"; g.fillRect(16, 346, 1168, 58); // 下の説明バー
+      g.fillStyle = "#111"; g.font = "bold 20px monospace"; g.textAlign = "center"; g.fillText(ROOT_MENU_RECTS[rootCursor].desc, W / 2, 382);
       g.textAlign = "right"; g.font = "bold 13px monospace"; g.fillStyle = isMuted ? "#f66" : "#9fe6b8"; g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6);
       return;
     }
-    if (titleView === "game") {
-      g.textAlign = "center"; g.fillStyle = "#cfd8e3"; g.font = "bold 15px monospace"; g.fillText("遊ぶゲームを選んでください", W / 2, 158);
+    if (titleView === "game") { // v4.09: ホーム画面同様のタイル式メニュー
+      g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定　Esc: ホームへ", 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.09", W - 16, 22);
+      const gameLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+      const gameTrophy = (x, y, col) => { // ランキングタイルのトロフィー (実績タイルと同形)
+        g.fillStyle = col;
+        g.beginPath(); g.moveTo(x + 83, y + 14); g.lineTo(x + 213, y + 14); g.lineTo(x + 193, y + 66); g.lineTo(x + 103, y + 66); g.closePath(); g.fill();
+        g.strokeStyle = col; g.lineWidth = 9;
+        g.beginPath(); g.arc(x + 81, y + 41, 18, Math.PI / 2, Math.PI * 3 / 2); g.stroke();
+        g.beginPath(); g.arc(x + 215, y + 41, 18, -Math.PI / 2, Math.PI / 2); g.stroke();
+        g.fillRect(x + 141, y + 66, 14, 26); g.fillRect(x + 113, y + 92, 70, 12);
+      };
       for (const rb of GAME_MENU_RECTS) {
         const focused = gameCursor === rb.idx;
-        g.fillStyle = focused ? (rb.idx === 0 ? "#1f6f3b" : (rb.idx === 1 ? "#2b6cb0" : "#4a5568")) : "#1e2432";
-        g.strokeStyle = focused ? "#ffe04a" : "#556"; g.lineWidth = focused ? 4 : 2;
-        g.fillRect(rb.x, rb.y, rb.w, rb.h); g.strokeRect(rb.x, rb.y, rb.w, rb.h);
-        g.fillStyle = focused ? "#fff" : "#ddd"; g.font = "bold 22px monospace"; g.fillText((focused ? "▶ " : "") + rb.label, rb.x + rb.w / 2, rb.y + 48);
-        g.fillStyle = focused ? "#ffe04a" : "#9aa8c7"; g.font = "12px monospace"; g.fillText(rb.sub, rb.x + rb.w / 2, rb.y + 78);
+        g.fillStyle = ["#bfe0f2", "#e6c8f2", "#ffe9a8", "#c2c2c2"][rb.idx]; g.fillRect(rb.x, rb.y, rb.w, rb.h);
+        if (rb.idx === 0) { // 通常脱北: 人のシルエット
+          g.fillStyle = "#2b5a7a";
+          g.beginPath(); g.arc(rb.x + 272, rb.y + 112, 60, 0, Math.PI * 2); g.fill();
+          g.beginPath(); g.ellipse(rb.x + 272, rb.y + 294, 118, 106, 0, Math.PI, 0); g.fill();
+          gameLabel("通常脱北", rb.x + 272, rb.y + 270, "bold 34px monospace", "#ffe14a");
+        } else if (rb.idx === 1) { // イベント脱北: 「!」
+          g.fillStyle = "#8a2b9a";
+          g.fillRect(rb.x + 291, rb.y + 14, 26, 56);
+          g.beginPath(); g.arc(rb.x + 304, rb.y + 84, 11, 0, Math.PI * 2); g.fill();
+          gameLabel("イベント脱北", rb.x + 304, rb.y + 122, "bold 30px monospace", "#fff");
+        } else if (rb.idx === 2) { // ランキング: トロフィー
+          gameTrophy(rb.x, rb.y, "#b8860b");
+          gameLabel("ランキング", rb.x + 148, rb.y + 127, "bold 28px monospace", "#fff");
+        } else { // もどる: ←
+          g.fillStyle = "#555"; g.font = "bold 64px monospace"; g.textAlign = "center"; g.fillText("←", rb.x + 148, rb.y + 96);
+          gameLabel("もどる", rb.x + 148, rb.y + 127, "bold 28px monospace", "#fff");
+        }
+        g.strokeStyle = focused ? "#ffe04a" : "#111"; g.lineWidth = focused ? 5 : 2; g.strokeRect(rb.x, rb.y, rb.w, rb.h);
       }
-      g.fillStyle = "#bbb"; g.font = "13px monospace"; g.fillText("W/A/S/D・矢印キー: 選択　Space/Enter: 決定　マウスクリックでも操作できます", W / 2, H - 18);
+      g.fillStyle = "#fff"; g.fillRect(16, 346, 1168, 58); // 下の説明バー
+      g.fillStyle = "#111"; g.font = "bold 20px monospace"; g.textAlign = "center"; g.fillText(GAME_MENU_RECTS[gameCursor].desc, W / 2, 382);
+      g.textAlign = "right"; g.font = "bold 13px monospace"; g.fillStyle = isMuted ? "#f66" : "#9fe6b8"; g.fillText(isMuted ? "🔇 MUTE [M]" : "🔊 ON [M]", W - 12, H - 6);
       return;
     }
     if (titleView === "event") {
