@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.11</title>
+<title>板門店 シャトルラン v4.13</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -158,6 +158,7 @@
 <audio id="bgm-audio" src="【和訳付き】コンギョ (攻撃戦だ) _ 공격전이다 - カタカナ読み付き.mp3" loop preload="auto"></audio>
 <audio id="bgm-audio2" loop preload="none"></audio>
 <audio id="menu-audio" src="Agent.mp3" loop preload="auto"></audio>
+<audio id="bell-audio" src="bell.ogg" preload="auto"></audio>
 <audio id="credits-audio" preload="none"></audio>
 <audio id="caught-audio" preload="auto">
   <source src="first_song">
@@ -1210,7 +1211,7 @@ document.getElementById("set-wipe-btn").addEventListener("click", () => {
 let isMuted = false;
 function toggleMute() {
   isMuted = !isMuted;
-  ["bgm-audio", "bgm-audio2", "menu-audio", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
+  ["bgm-audio", "bgm-audio2", "menu-audio", "bell-audio", "credits-audio", "caught-audio", "revive-audio"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.muted = isMuted;
   });
@@ -1535,12 +1536,20 @@ function ensureAudio() {
 }
 addEventListener("pointerdown", ensureAudio, true);
 addEventListener("keydown", ensureAudio, true);
+const bellAudio = document.getElementById("bell-audio"); // v4.12: タイトル画面のキー音 (bell.ogg)
+function playBell() { // v4.12
+  if (!bellAudio || isMuted) return;
+  try { bellAudio.currentTime = 0; } catch (e) {}
+  bellAudio.volume = 0.05; bellAudio.muted = isMuted;
+  bellAudio.play().catch(() => {});
+}
 function skipIntro(e) { // v4.03: オープニングをスペース/Enter/クリックでスキップ / v4.09: その後のホーム画像は任意のキー/クリックで閉じる
   if (!introDone) {
     if (e.type === "keydown" && e.key !== " " && e.key !== "Enter") return;
     introDone = true;
   } else if (!splashDone) {
     splashDone = true; // ホーム画像→ホーム画面 (押したキーはメニューに届かないよう止める)
+    if (e.type === "keydown") playBell(); // v4.12: タイトル画面でキーを押すと bell を鳴らす
   } else return;
   if (e.type === "keydown") { e.preventDefault(); e.stopPropagation(); }
   else e.stopPropagation(); // v4.09: クリックもタイルを押さないよう止める (v4.03のクリック抜けも修正)
@@ -1597,6 +1606,7 @@ function updateMenuBgm() { // v4.11: メニュー選択画面では Agent.mp3 �
     if (menuAudio.paused && performance.now() - menuBgmTryT > 1000) {
       menuBgmTryT = performance.now();
       menuAudio.volume = 0.04; menuAudio.muted = isMuted;
+      try { menuAudio.currentTime = 0; } catch (e) {} // v4.12: プレイ終了後に戻ってきた際は Agent を最初から流す
       menuAudio.play().catch(() => {});
     }
   } else if (!menuAudio.paused) menuAudio.pause();
@@ -2385,6 +2395,7 @@ function unlockSovietSong() { unlockSecretSong("soviet_song", "🚩", "社会主
 let ussrBuf = "";
 addEventListener("keydown", e => {
   if (!splashDone) return; // v4.10: タイトル画面でキーを押すまではホーム画面を操作できない (閉じるキー自体は skipIntro が処理する)
+  if (st.mode === "title" && !isTypingInInput(e)) playBell(); // v4.12: タイトル画面でキーを押すと bell を鳴らす (テキスト入力中は除く)
   const k = e.key.toLowerCase();
   if (document.getElementById("credits-modal").classList.contains("open")) {
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCredits(); }
@@ -3343,7 +3354,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.11", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.13", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
 
     if (titleView === "root") { // v4.08: タイル式メニュー (黒背景+グリッド、4タイル、下に説明バー)
       g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
@@ -3351,7 +3362,7 @@ function draw() {
       for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
       for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.11", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.13", W - 16, 22);
       const rootLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const rootGear = (cx, cy, r, n) => { // 設定タイルの歯車
         g.fillStyle = "#7d7d7d";
@@ -3392,7 +3403,7 @@ function draw() {
     }
     if (titleView === "game") { // v4.09: ホーム画面同様のタイル式メニュー
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定　Esc: ホームへ", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.11", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.13", W - 16, 22);
       const gameLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const gameTrophy = (x, y, col) => { // ランキングタイルのトロフィー (実績タイルと同形)
         g.fillStyle = col;
@@ -4421,32 +4432,34 @@ function olGuestStep(dt) {
       const isGuard = OL.olMode === "battle" && o.role === "guard";
       const sp = isGuard ? PATROL_SPEED : SPEED * (o.speedT > 0 ? 1.6 : 1);
       const vx = rx / len * sp * mv, vy = ry / len * sp * mv;
-      const pb = (OL.olMode === "survival" || OL.olMode === "battle") ? SURV_BOX : SCORE_BOX;
-      o.x = Math.max(pb.x0, Math.min(pb.x1, o.x + vx * dt));
-      o.y = Math.max(pb.y0, Math.min(pb.y1, o.y + vy * dt));
-      o.moving = mv > 0;
-      if (mv) { o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14); if (Math.abs(vx) > 0.05) o.face = vx > 0 ? 1 : -1; }
-      // v3.8: ホスト位置は往復分だけ古い。自分の速度で RTT 分だけ
-      // 先読みした目標へ、ゆっくり補正する。急な引き戻しをしない。
-      // 状態が古いときは予測を信じて補正しない。
-      // v3.10.1: 操作直後はホストがまだ古い向きで動いている。新しい向きで
-      // RTT 分先読みすると、ホストの行き過ぎた位置へ引き戻されて
-      // わずかにロールバックする。向きが変わってから RTT が経つまでは
-      // 先読みせず補正も弱め、小さいズレはホストが自然に追いつくのを待つ。
+      // v4.13: ゲストの補正を「位置の直接移動」から「誤差を速度に換算して加算」に変える。
+      // 40px 未満のズレは補正しない (デッドゾーン)。方向転換直後は補正のゲインを弱める。
+      // 320px を超えるズレは従来通りその場で合わせる (安全弁)。
+      // (v3.8/v3.10.1: ホスト位置は往復分だけ古い。状態が古いときは予測を信じて補正しない。
+      //  操作直後はホストがまだ古い向きで動いているので、先読みせず補正も弱める。)
+      let cvx = 0, cvy = 0, snap = false; // 補正速度
       if (stateFresh) {
         const dirAge = OL._myDirChangeAt ? (now - OL._myDirChangeAt) / 1000 : 99;
         const justChanged = dirAge < rtt;
         const lead = justChanged ? 0 : Math.max(0, Math.min(0.4, rtt));
         const tx = o.ax + vx * lead, ty = o.ay + vy * lead;
         const ex = tx - o.x, ey = ty - o.y, em = Math.hypot(ex, ey);
-        if (em > 320) { o.x = tx; o.y = ty; }
-        else if (em > 0.5) {
-          let rate = em > 120 ? 9 : (em > 40 ? 5.5 : 2);
-          if (justChanged) rate = Math.min(rate, 1.5);
-          const k2 = 1 - Math.exp(-dt * rate);
-          o.x += ex * k2; o.y += ey * k2;
+        if (em > 320) { o.x = tx; o.y = ty; snap = true; }
+        else if (em >= 40) {
+          let rate = 2.5;
+          if (justChanged) rate = Math.min(rate, 1);
+          cvx = ex * rate; cvy = ey * rate;
+          const cm = Math.hypot(cvx, cvy), cmax = sp * 1.2;
+          if (cm > cmax) { cvx *= cmax / cm; cvy *= cmax / cm; }
         }
       }
+      const pb = (OL.olMode === "survival" || OL.olMode === "battle") ? SURV_BOX : SCORE_BOX;
+      if (!snap) {
+        o.x = Math.max(pb.x0, Math.min(pb.x1, o.x + (vx + cvx) * dt));
+        o.y = Math.max(pb.y0, Math.min(pb.y1, o.y + (vy + cvy) * dt));
+      }
+      o.moving = mv > 0;
+      if (mv) { o.walk = (o.walk || 0) + dt * (o.speedT > 0 ? 22 : 14); if (Math.abs(vx) > 0.05) o.face = vx > 0 ? 1 : -1; }
     } else {
       // 他プレイヤー: 権威位置を速度で少し先読みし、ゆっくり追従する。
       // 40msごとの更新の合間も速度で進むので、カクつきと急な戻りが減る。
