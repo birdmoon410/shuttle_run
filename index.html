@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>板門店 シャトルラン v4.13</title>
+<title>板門店 シャトルラン v4.14</title>
 <style>
   :root { --bg:#161a22; --fg:#fff; }
   html, body { height:100%; }
@@ -2395,7 +2395,6 @@ function unlockSovietSong() { unlockSecretSong("soviet_song", "🚩", "社会主
 let ussrBuf = "";
 addEventListener("keydown", e => {
   if (!splashDone) return; // v4.10: タイトル画面でキーを押すまではホーム画面を操作できない (閉じるキー自体は skipIntro が処理する)
-  if (st.mode === "title" && !isTypingInInput(e)) playBell(); // v4.12: タイトル画面でキーを押すと bell を鳴らす (テキスト入力中は除く)
   const k = e.key.toLowerCase();
   if (document.getElementById("credits-modal").classList.contains("open")) {
     if (e.key === "Escape" || e.key === "Enter" || e.key === " ") { e.preventDefault(); closeCredits(); }
@@ -3354,7 +3353,7 @@ function draw() {
         g.drawImage(titleImg, W / 2 - tw / 2, 26, tw, th);
       } else g.fillText("板門店 シャトルラン", W / 2, 114);
     }
-    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.13", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
+    g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.textAlign = "right"; if (titleView !== "game" && titleView !== "root") g.fillText("v4.14", W - 16, 76); // v4.08: ルートはタイルUI内でバージョン表示
 
     if (titleView === "root") { // v4.08: タイル式メニュー (黒背景+グリッド、4タイル、下に説明バー)
       g.fillStyle = "#000"; g.fillRect(0, 0, W, H);
@@ -3362,7 +3361,7 @@ function draw() {
       for (let gx = 0; gx <= W; gx += 40) { g.beginPath(); g.moveTo(gx + .5, 0); g.lineTo(gx + .5, H); g.stroke(); }
       for (let gy = 0; gy <= H; gy += 40) { g.beginPath(); g.moveTo(0, gy + .5); g.lineTo(W, gy + .5); g.stroke(); }
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.13", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.14", W - 16, 22);
       const rootLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const rootGear = (cx, cy, r, n) => { // 設定タイルの歯車
         g.fillStyle = "#7d7d7d";
@@ -3403,7 +3402,7 @@ function draw() {
     }
     if (titleView === "game") { // v4.09: ホーム画面同様のタイル式メニュー
       g.textAlign = "left"; g.fillStyle = "#777"; g.font = "12px monospace"; g.fillText("WASD/矢印: 選択　Space: 決定　Esc: ホームへ", 16, 22);
-      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.13", W - 16, 22);
+      g.textAlign = "right"; g.fillStyle = "#9aa8c7"; g.font = "bold 13px monospace"; g.fillText("v4.14", W - 16, 22);
       const gameLabel = (txt, x, y, font, col) => { g.font = font; g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#000"; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
       const gameTrophy = (x, y, col) => { // ランキングタイルのトロフィー (実績タイルと同形)
         g.fillStyle = col;
